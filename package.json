@@ -1,0 +1,47 @@
+{
+  "name": "pi-memory-folders",
+  "version": "0.4.0",
+  "description": "Pi memory with 0 tools, 0 subprocesses, 0 auto-writes: plain pi-memory folders, one md per fact, summaries in the prompt, contents on demand.",
+  "type": "module",
+  "license": "MIT",
+  "author": "PF",
+  "keywords": [
+    "pi-package",
+    "pi",
+    "pi-coding-agent",
+    "memory",
+    "context",
+    "MEMORY.md",
+    "workspace-memory"
+  ],
+  "files": [
+    "extensions",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write .",
+    "test": "vitest run",
+    "check": "tsc --noEmit && biome check . && vitest run"
+  },
+  "pi": {
+    "extensions": [
+      "./extensions"
+    ]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.4.14",
+    "@earendil-works/pi-coding-agent": "^1.10.0",
+    "typescript": "^5.0.0",
+    "vitest": "^3.2.0"
+  }
+}
