@@ -1,7 +1,7 @@
 {
   "name": "pi-memory-folders",
-  "version": "0.4.0",
-  "description": "Pi memory with 0 tools, 0 subprocesses, 0 auto-writes: plain pi-memory folders, one md per fact, summaries in the prompt, contents on demand.",
+  "version": "0.5.0",
+  "description": "Pi memory with 0 tools, 0 subprocesses, 0 auto-writes: plain pi-memory folders, one md per fact, bodies loaded into the prompt like AGENTS.md.",
   "type": "module",
   "license": "MIT",
   "author": "PF",

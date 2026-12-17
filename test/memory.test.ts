@@ -3,11 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import workspaceMemory, {
-  discoverMemoryDirs,
-  memorySection,
-  readMemoryItem,
-} from "../extensions/memory.js";
+import workspaceMemory, { discoverMemoryDirs, memoryFiles } from "../extensions/memory.js";
 
 const tempDirs: string[] = [];
 
@@ -64,154 +60,54 @@ describe("discoverMemoryDirs", () => {
   });
 });
 
-describe("readMemoryItem", () => {
-  it("reads name and description from frontmatter", () => {
-    const dir = tempDir();
-    const file = join(dir, "pnpm.md");
-    writeFileSync(
-      file,
-      "---\nname: 用 pnpm\ndescription: 这个项目包管理用 pnpm\ntype: project\n---\n\n细节随便写。\n",
-    );
-
-    expect(readMemoryItem(file)).toEqual({
-      name: "用 pnpm",
-      description: "这个项目包管理用 pnpm",
-      file: "pnpm.md",
-    });
-  });
-
-  it("falls back to the filename and first body line without frontmatter", () => {
-    const dir = tempDir();
-    const file = join(dir, "回答中文.md");
-    writeFileSync(file, "\n# 回答一律用中文\n\n正文\n");
-
-    expect(readMemoryItem(file)).toEqual({
-      name: "回答中文",
-      description: "回答一律用中文",
-      file: "回答中文.md",
-    });
-  });
-
-  it("treats a leading horizontal rule as body, not frontmatter", () => {
-    const dir = tempDir();
-    const file = join(dir, "rule.md");
-    writeFileSync(file, "---\n# Title\n---\nBody line\n");
-
-    expect(readMemoryItem(file)).toEqual({
-      name: "rule",
-      description: "Title",
-      file: "rule.md",
-    });
-  });
-
-  it("reads only the top of large files", () => {
-    const dir = tempDir();
-    const file = join(dir, "big.md");
-    writeFileSync(file, "---\nname: big\ndescription: 大文件的摘要\n---\n" + "x".repeat(100_000));
-
-    expect(readMemoryItem(file)).toEqual({
-      name: "big",
-      description: "大文件的摘要",
-      file: "big.md",
-    });
-  });
-
-  it("handles CRLF line endings and a BOM", () => {
-    const dir = tempDir();
-    const file = join(dir, "crlf.md");
-    writeFileSync(
-      file,
-      "\uFEFF---\r\nname: 用 pnpm\r\ndescription: 包管理用 pnpm\r\n---\r\n正文\r\n",
-    );
-
-    expect(readMemoryItem(file)).toEqual({
-      name: "用 pnpm",
-      description: "包管理用 pnpm",
-      file: "crlf.md",
-    });
-  });
-
-  it("ignores a header without a closing marker", () => {
-    const dir = tempDir();
-    const file = join(dir, "open.md");
-    writeFileSync(file, "---\n# Title\nrest of body\n");
-
-    expect(readMemoryItem(file)).toEqual({
-      name: "open",
-      description: "Title",
-      file: "open.md",
-    });
-  });
-
-  it("truncates long descriptions at 160 characters", () => {
-    const dir = tempDir();
-    const file = join(dir, "long.md");
-    writeFileSync(file, `---\nname: long\ndescription: ${"x".repeat(200)}\n---\n`);
-
-    const item = readMemoryItem(file);
-    expect(item.description).toBe(`${"x".repeat(159)}…`);
-    expect(item.description.length).toBe(160);
-  });
-
-  it("marks empty files instead of dropping them", () => {
-    const dir = tempDir();
-    const file = join(dir, "第一条相关记忆.md");
-    writeFileSync(file, "");
-
-    expect(readMemoryItem(file)).toEqual({
-      name: "第一条相关记忆",
-      description: "(empty)",
-      file: "第一条相关记忆.md",
-    });
-  });
-});
-
-describe("memorySection", () => {
-  it("groups entries by level with their descriptions", () => {
+describe("memoryFiles", () => {
+  it("returns full bodies in discovery order: global, parent, project", () => {
     const root = tempDir();
     const agentDir = join(root, "agent");
-    const project = join(root, "repo");
+    const project = join(root, "repo", "sub");
     mkdirSync(join(agentDir, "pi-memory"), { recursive: true });
+    mkdirSync(join(root, "repo", "pi-memory"), { recursive: true });
     mkdirSync(join(project, "pi-memory"), { recursive: true });
     writeFileSync(
-      join(agentDir, "pi-memory", "中文.md"),
-      "---\nname: 回答中文\ndescription: 用户要求所有回答用中文\n---\n",
+      join(agentDir, "pi-memory", "a.md"),
+      "---\nname: 全局\ndescription: 全局约定\n---\n全局正文",
     );
+    writeFileSync(join(root, "repo", "pi-memory", "b.md"), "仓库正文");
     writeFileSync(
-      join(project, "pi-memory", "pnpm.md"),
-      "---\nname: 用 pnpm\ndescription: 项目包管理用 pnpm\n---\n",
+      join(project, "pi-memory", "c.md"),
+      "---\nname: 项目\ndescription: 项目约定\n---\n项目正文",
     );
 
-    const text = memorySection(project, agentDir, root);
+    const files = memoryFiles(project, agentDir, root);
 
-    expect(text).toContain("Global (");
-    expect(text).toContain("- 回答中文 — 用户要求所有回答用中文 (中文.md)");
-    expect(text).toContain("Project (");
-    expect(text).toContain("- 用 pnpm — 项目包管理用 pnpm (pnpm.md)");
+    expect(files.map((file) => file.path.split("/").pop())).toEqual(["a.md", "b.md", "c.md"]);
+    expect(files[0].content).toContain("全局正文");
+    expect(files[1].content).toBe("仓库正文");
+    expect(files[2].content).toContain("项目正文");
+    expect(files.every((file) => !file.path.includes("\\"))).toBe(true);
   });
 
-  it("renders the Parent group label", () => {
+  it("skips non-markdown files and strips a leading BOM", () => {
     const root = tempDir();
-    const project = join(root, "repo", "sub");
-    mkdirSync(join(root, "repo", "pi-memory"), { recursive: true });
-    mkdirSync(project, { recursive: true });
-    writeFileSync(
-      join(root, "repo", "pi-memory", "parent.md"),
-      "---\nname: 共享约定\ndescription: 仓库级共享约定\n---\n",
-    );
+    const project = join(root, "project");
+    mkdirSync(join(project, "pi-memory"), { recursive: true });
+    writeFileSync(join(project, "pi-memory", "note.md"), "\uFEFF正文");
+    writeFileSync(join(project, "pi-memory", "notes.txt"), "not a memory");
+    writeFileSync(join(project, "pi-memory", "empty.md"), "");
 
-    const text = memorySection(project, join(root, "agent"), root);
+    const files = memoryFiles(project, join(root, "agent"), root);
 
-    expect(text).toContain("Parent (");
-    expect(text).toContain("- 共享约定 — 仓库级共享约定 (parent.md)");
+    expect(files.map((file) => file.path.split("/").pop())).toEqual(["empty.md", "note.md"]);
+    expect(files[0].content).toBe("");
+    expect(files[1].content).toBe("正文");
   });
 
-  it("hints how to create the first memory when none exist", () => {
+  it("returns nothing when no pi-memory folder exists", () => {
     const root = tempDir();
-    const project = join(root, "empty");
+    const project = join(root, "project");
     mkdirSync(project, { recursive: true });
 
-    expect(memorySection(project, join(root, "agent"), root)).toContain("no memory files yet");
+    expect(memoryFiles(project, join(root, "agent"), root)).toEqual([]);
   });
 });
 
@@ -219,19 +115,60 @@ describe("workspaceMemory", () => {
   function createMockPi() {
     const handlers: Record<string, (event: any, ctx: any) => Promise<void>> = {};
     const registerTool = vi.fn();
+    const commands: Record<
+      string,
+      { description?: string; handler: (args: string, ctx: any) => Promise<void> }
+    > = {};
     return {
       pi: {
         on(event: string, handler: (event: any, ctx: any) => Promise<void>) {
           handlers[event] = handler;
         },
         registerTool,
+        registerCommand(name: string, options: any) {
+          commands[name] = options;
+        },
       } as any,
       handlers,
       registerTool,
+      commands,
     };
   }
 
-  it("injects the index, refreshes on new files, and registers no tools", async () => {
+  it("loads memory bodies as context files and keeps pi's own context files", async () => {
+    const root = tempDir();
+    const agentDir = join(root, "agent");
+    const project = join(root, "project");
+    mkdirSync(agentDir);
+    mkdirSync(join(project, "pi-memory"), { recursive: true });
+    writeFileSync(
+      join(project, "pi-memory", "first.md"),
+      "---\nname: 第一条\ndescription: 第一条记忆\n---\n正文内容",
+    );
+    vi.stubEnv("PI_CODING_AGENT_DIR", agentDir);
+
+    const { pi, handlers, registerTool, commands } = createMockPi();
+    workspaceMemory(pi);
+
+    const event = {
+      systemPromptOptions: {
+        sections: {} as Record<string, string>,
+        contextFiles: [{ path: "/tmp/AGENTS.md", content: "agents" }],
+      },
+    };
+    await handlers.before_agent_start(event, { cwd: project });
+
+    const { contextFiles, sections } = event.systemPromptOptions;
+    expect(contextFiles[0]).toEqual({ path: "/tmp/AGENTS.md", content: "agents" });
+    expect(contextFiles.some((file) => file.path.endsWith("/pi-memory/first.md"))).toBe(true);
+    const memoryFile = contextFiles.find((file) => file.path.endsWith("first.md"));
+    expect(memoryFile?.content).toContain("正文内容");
+    expect(sections.memory).toContain("pi-memory/");
+    expect(registerTool).not.toHaveBeenCalled();
+    expect(commands.memory).toBeDefined();
+  });
+
+  it("refreshes on new files without duplicating entries", async () => {
     const root = tempDir();
     const agentDir = join(root, "agent");
     const project = join(root, "project");
@@ -243,19 +180,63 @@ describe("workspaceMemory", () => {
     );
     vi.stubEnv("PI_CODING_AGENT_DIR", agentDir);
 
-    const { pi, handlers, registerTool } = createMockPi();
+    const { pi, handlers } = createMockPi();
     workspaceMemory(pi);
 
-    const event = { systemPromptOptions: { sections: {} as Record<string, string> } };
+    const event = {
+      systemPromptOptions: {
+        sections: {} as Record<string, string>,
+        contextFiles: [] as Array<{ path: string; content: string }>,
+      },
+    };
     await handlers.before_agent_start(event, { cwd: project });
-    expect(event.systemPromptOptions.sections.memory).toContain("第一条记忆");
-
     writeFileSync(
       join(project, "pi-memory", "second.md"),
       "---\nname: 第二条\ndescription: 第二条记忆\n---\n",
     );
     await handlers.before_agent_start(event, { cwd: project });
-    expect(event.systemPromptOptions.sections.memory).toContain("第二条记忆");
-    expect(registerTool).not.toHaveBeenCalled();
+
+    const memoryPaths = event.systemPromptOptions.contextFiles.map((file: any) => file.path);
+    expect(memoryPaths.filter((path: string) => path.endsWith("first.md"))).toHaveLength(1);
+    expect(memoryPaths.filter((path: string) => path.endsWith("second.md"))).toHaveLength(1);
+  });
+
+  it("hints how to create the first memory when none exist", async () => {
+    const root = tempDir();
+    const project = join(root, "empty");
+    mkdirSync(project, { recursive: true });
+    vi.stubEnv("PI_CODING_AGENT_DIR", join(root, "agent"));
+
+    const { pi, handlers } = createMockPi();
+    workspaceMemory(pi);
+
+    const event = {
+      systemPromptOptions: {
+        sections: {} as Record<string, string>,
+        contextFiles: [] as Array<{ path: string; content: string }>,
+      },
+    };
+    await handlers.before_agent_start(event, { cwd: project });
+
+    expect(event.systemPromptOptions.contextFiles).toEqual([]);
+    expect(event.systemPromptOptions.sections.memory).toContain("no memory files yet");
+  });
+
+  it("lists loaded files for the /memory command", async () => {
+    const root = tempDir();
+    const agentDir = join(root, "agent");
+    const project = join(root, "project");
+    mkdirSync(agentDir);
+    mkdirSync(join(project, "pi-memory"), { recursive: true });
+    writeFileSync(join(project, "pi-memory", "first.md"), "---\nname: 第一条\n---\n");
+    vi.stubEnv("PI_CODING_AGENT_DIR", agentDir);
+
+    const { pi, commands } = createMockPi();
+    workspaceMemory(pi);
+
+    const notify = vi.fn();
+    await commands.memory.handler("", { cwd: project, ui: { notify } });
+
+    expect(notify).toHaveBeenCalledWith(expect.stringContaining("first.md"), "info");
   });
 });

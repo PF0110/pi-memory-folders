@@ -2,28 +2,23 @@
  * Pi workspace memory.
  *
  * Discovers pi-memory/ folders like AGENTS.md: the global agent dir, then every
- * ancestor of the cwd (nearest last). Each memory is one markdown file with
- * `name` and `description` frontmatter. Their summaries are rendered into the
- * system prompt as an index; bodies stay out of context until the model reads
- * them. The extension never creates or edits memory files.
+ * ancestor of the cwd (nearest last). Each memory is one markdown file; every
+ * file's full body is loaded into the system prompt as project instructions,
+ * exactly like AGENTS.md. The extension never creates or edits memory files.
  */
 
-import { closeSync, existsSync, openSync, readdirSync, readSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 const MEMORY_DIR = "pi-memory";
-const MAX_DESCRIPTION = 160;
-// shortcut: a frontmatter block longer than 4 KB loses its fields and falls
-// back to the body summary; fields are one line each, so real files never hit it.
-const READ_PREFIX = 4096;
 
 const INSTRUCTIONS =
-  "Workspace memory: one file per lasting fact, with `name` and `description` frontmatter. Read a file only when its description matters; to remember something, create pi-memory/<name>.md in the working directory with that frontmatter (the folder is created for you). Use the global ~/.pi/agent/pi-memory only when the user explicitly asks for a memory shared across projects.";
+  "Workspace memory: the pi-memory files below are loaded as project instructions. When something durable comes up (a lasting fact, preference, or decision), create or update pi-memory/<name>.md in the working directory with `name` and `description` frontmatter; the folder is created for you. Use the global ~/.pi/agent/pi-memory only when the user explicitly asks for a memory shared across projects.";
 
 const NO_FILES =
-  "Workspace memory: no memory files yet. When something durable comes up, create pi-memory/<name>.md in the working directory with `name` and `description` frontmatter. Read a file only when its description matters.";
+  "Workspace memory: no memory files yet. When something durable comes up, create pi-memory/<name>.md in the working directory with `name` and `description` frontmatter. Use the global ~/.pi/agent/pi-memory only when the user explicitly asks for a memory shared across projects.";
 
 export type MemoryLevel = "global" | "parent" | "project";
 
@@ -32,10 +27,11 @@ export interface MemoryDir {
   level: MemoryLevel;
 }
 
-export interface MemoryItem {
-  name: string;
-  description: string;
-  file: string;
+export interface MemoryFile {
+  /** Absolute path with `/` separators. */
+  path: string;
+  /** Full file contents, without a leading BOM. */
+  content: string;
 }
 
 export function getAgentDir(): string {
@@ -77,107 +73,66 @@ export function discoverMemoryDirs(
   return dirs;
 }
 
-function readPrefix(file: string): string {
-  try {
-    const fd = openSync(file, "r");
+/** Full contents of every memory file, in discovery order and sorted per folder. */
+export function memoryFiles(cwd: string, agentDir = getAgentDir(), stopAt?: string): MemoryFile[] {
+  const files: MemoryFile[] = [];
+  for (const { dir } of discoverMemoryDirs(cwd, agentDir, stopAt)) {
+    let names: string[];
     try {
-      const buffer = Buffer.alloc(READ_PREFIX);
-      const bytes = readSync(fd, buffer, 0, READ_PREFIX, 0);
-      return buffer.toString("utf-8", 0, bytes).replace(/^\uFEFF/, "");
-    } finally {
-      closeSync(fd);
+      names = readdirSync(dir, { withFileTypes: true })
+        .filter((entry) => entry.isFile() && entry.name.toLowerCase().endsWith(".md"))
+        .map((entry) => entry.name)
+        .sort();
+    } catch {
+      continue;
     }
-  } catch {
-    return "";
-  }
-}
-
-function parseFrontmatter(text: string): { name: string; description: string; bodyStart: number } {
-  const lines = text.split(/\r?\n/);
-  if (lines[0]?.trim() !== "---") return { name: "", description: "", bodyStart: 0 };
-
-  let end = -1;
-  for (let i = 1; i < lines.length; i++) {
-    if (lines[i].trim() === "---") {
-      end = i;
-      break;
+    for (const name of names) {
+      try {
+        const file = join(dir, name);
+        files.push({
+          path: file.replace(/\\/g, "/"),
+          content: readFileSync(file, "utf-8").replace(/^\uFEFF/, ""),
+        });
+      } catch {
+        // Unreadable file: skip it rather than failing the whole prompt.
+      }
     }
   }
-  if (end === -1) return { name: "", description: "", bodyStart: 0 };
-
-  let name = "";
-  let description = "";
-  for (let i = 1; i < end; i++) {
-    const match = /^([A-Za-z0-9_-]+)\s*:\s*(.*)$/.exec(lines[i]);
-    if (!match) continue;
-    const value = match[2].trim().replace(/^["']|["']$/g, "");
-    if (match[1] === "name") name = value;
-    else if (match[1] === "description") description = value;
-  }
-  // A leading `---` can be a markdown rule, not frontmatter. Only trust the
-  // block when it actually carries one of our fields.
-  if (!name && !description) return { name: "", description: "", bodyStart: 0 };
-  return { name, description, bodyStart: end + 1 };
-}
-
-function firstBodyLine(text: string, from: number): string {
-  for (const line of text.split(/\r?\n/).slice(from)) {
-    const trimmed = line.trim();
-    if (/^[-*_]{3,}$/.test(trimmed)) continue;
-    const cleaned = trimmed.replace(/^#+\s*/, "");
-    if (cleaned) return cleaned;
-  }
-  return "";
-}
-
-function clip(text: string): string {
-  return text.length > MAX_DESCRIPTION ? `${text.slice(0, MAX_DESCRIPTION - 1)}…` : text;
-}
-
-export function readMemoryItem(file: string, fileName = basename(file)): MemoryItem {
-  const text = readPrefix(file);
-  const { name, description, bodyStart } = parseFrontmatter(text);
-  return {
-    name: name || fileName.replace(/\.md$/i, ""),
-    description: clip(description || firstBodyLine(text, bodyStart) || "(empty)"),
-    file: fileName,
-  };
-}
-
-export function listMemoryItems(dir: string): MemoryItem[] {
-  try {
-    return readdirSync(dir, { withFileTypes: true })
-      .filter((entry) => entry.isFile() && entry.name.toLowerCase().endsWith(".md"))
-      .map((entry) => entry.name)
-      .sort()
-      .map((file) => readMemoryItem(join(dir, file), file));
-  } catch {
-    return [];
-  }
-}
-
-export function memorySection(cwd: string, agentDir = getAgentDir(), stopAt?: string): string {
-  const groups = discoverMemoryDirs(cwd, agentDir, stopAt)
-    .map(({ dir, level }) => ({ dir, level, items: listMemoryItems(dir) }))
-    .filter((group) => group.items.length > 0);
-
-  if (groups.length === 0) return NO_FILES;
-
-  const parts = [INSTRUCTIONS];
-  for (const { dir, level, items } of groups) {
-    const label = level === "global" ? "Global" : level === "project" ? "Project" : "Parent";
-    parts.push(`${label} (${dir.replace(/\\/g, "/")}):`);
-    for (const item of items) {
-      parts.push(`- ${item.name} — ${item.description} (${item.file})`);
-    }
-  }
-  return parts.join("\n");
+  return files;
 }
 
 export default function workspaceMemory(pi: ExtensionAPI) {
   pi.on("before_agent_start", async (event, ctx) => {
-    if (!event.systemPromptOptions) return;
+    const options = event.systemPromptOptions;
+    if (!options) return;
     // Rescan each run so a memory written mid-session shows up on the next turn.
-    event.systemPromptOptions.sections.memory = memorySection(ctx.cwd);
+    const files = memoryFiles(ctx.cwd);
+
+    // Keep pi's own context files (AGENTS.md and friends); replace anything a
+    // previous run added, so cwd changes and rescans never duplicate entries.
+    const contextFiles = options.contextFiles ?? (options.contextFiles = []);
+    for (let i = contextFiles.length - 1; i >= 0; i--) {
+      if (contextFiles[i].path.replace(/\\/g, "/").includes(`/${MEMORY_DIR}/`)) {
+        contextFiles.splice(i, 1);
+      }
+    }
+    contextFiles.push(...files);
+
+    options.sections.memory = files.length > 0 ? INSTRUCTIONS : NO_FILES;
+  });
+
+  pi.registerCommand("memory", {
+    description: "List the pi-memory files loaded into the system prompt",
+    handler: async (_args, ctx) => {
+      const files = memoryFiles(ctx.cwd);
+      if (files.length === 0) {
+        ctx.ui.notify(
+          "No pi-memory files. Create pi-memory/<name>.md in the working directory to add one.",
+          "info",
+        );
+        return;
+      }
+      ctx.ui.notify(files.map((file) => file.path).join("\n"), "info");
+    },
   });
 }
