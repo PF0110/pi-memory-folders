@@ -1,7 +1,7 @@
 {
   "name": "pi-memory-folders",
   "version": "0.5.0",
-  "description": "Pi memory with 0 tools, 0 subprocesses, 0 auto-writes: plain pi-memory folders, one md per fact, bodies loaded into the prompt like AGENTS.md.",
+  "description": "Pi memory with 0 tools, 0 subprocesses, 0 auto-writes: plain pi-memory folders, one md per fact, summaries in the prompt, bodies read on demand.",
   "type": "module",
   "license": "MIT",
   "author": "PF",
@@ -41,6 +41,7 @@
   "devDependencies": {
     "@biomejs/biome": "^2.4.14",
     "@earendil-works/pi-coding-agent": "^1.10.0",
+    "@earendil-works/pi-tui": "^1.10.0",
     "typescript": "^5.0.0",
     "vitest": "^3.2.0"
   }
