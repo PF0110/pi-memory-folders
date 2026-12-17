@@ -201,7 +201,7 @@ describe("memorySection", () => {
 
     const text = memorySection(project, agentDir, root);
 
-    expect(text).toContain("Memory index:");
+    expect(text).toContain("Memory:");
     expect(text).toContain("Global (");
     expect(text).toContain("- 回答中文 — 用户要求所有回答用中文 (中文.md)");
     expect(text).toContain("Project (");
@@ -230,7 +230,7 @@ describe("memorySection", () => {
     mkdirSync(project, { recursive: true });
 
     const text = memorySection(project, join(root, "agent"), root);
-    expect(text).toContain("no files yet");
+    expect(text).toContain("none yet");
     expect(text).not.toContain("Global (");
   });
 });
@@ -284,7 +284,7 @@ describe("workspaceMemory", () => {
     mkdirSync(join(project, "pi-memory"), { recursive: true });
     writeFileSync(
       join(project, "pi-memory", "first.md"),
-      "---\nname: 第一条\ndescription: 第一条记忆\n---\n",
+      "---\nname: 第一条\ndescription: 第一条记忆\n---\n正文秘密\n",
     );
     vi.stubEnv("PI_CODING_AGENT_DIR", agentDir);
     return { root, agentDir, project };
@@ -304,6 +304,7 @@ describe("workspaceMemory", () => {
     await handlers.before_agent_start(event, { cwd: project });
 
     expect(event.systemPromptOptions.sections.memory).toContain("第一条记忆");
+    expect(event.systemPromptOptions.sections.memory).not.toContain("正文秘密");
     expect(event.systemPromptOptions.contextFiles).toEqual([
       { path: "/tmp/AGENTS.md", content: "agents" },
     ]);

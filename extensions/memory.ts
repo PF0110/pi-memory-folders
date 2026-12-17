@@ -24,10 +24,10 @@ const MAX_DESCRIPTION = 80;
 const READ_PREFIX = 4096;
 
 const INSTRUCTIONS =
-  "Memory index: read a file only when its description matters; to remember something durable, create pi-memory/<name>.md with `name` and `description` frontmatter.";
+  "Memory: read a file only when its description matters. To remember something durable, write pi-memory/<name>.md with name and description frontmatter.";
 
 const NO_FILES =
-  "Memory: no files yet. When something durable comes up, create pi-memory/<name>.md with `name` and `description` frontmatter.";
+  "Memory: none yet. Write pi-memory/<name>.md with name and description frontmatter when something durable comes up.";
 
 export type MemoryLevel = "global" | "parent" | "project";
 
@@ -213,8 +213,9 @@ export default function workspaceMemory(pi: ExtensionAPI) {
       .filter((level, index, all) => all.indexOf(level) === index)
       .join(", ");
     const box = new Box(1, 1, (text) => theme.bg("customMessageBg", text));
-    const header = `${theme.bold(`pi-memory · ${count} file${count === 1 ? "" : "s"}`)} ${theme.fg("dim", `(${levels})`)}`;
-    box.addChild(new Text(header));
+    const summary = `pi-memory · ${count} file${count === 1 ? "" : "s"}`;
+    const hint = expanded ? "" : " · Ctrl+O 展开";
+    box.addChild(new Text(`${theme.bold(summary)} ${theme.fg("dim", `(${levels}${hint})`)}`));
     if (expanded) {
       for (const group of data.groups) {
         box.addChild(new Text(theme.fg("dim", group.dir)));
