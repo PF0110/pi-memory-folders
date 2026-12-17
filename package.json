@@ -5,6 +5,10 @@
   "type": "module",
   "license": "MIT",
   "author": "PF",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/PF0110/pi-memory-folders.git"
+  },
   "keywords": [
     "pi-package",
     "pi",
