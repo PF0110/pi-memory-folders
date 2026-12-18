@@ -1,10 +1,22 @@
 # pi-memory-folders
 
-**0 tools · 0 subprocesses · 0 auto-writes — only summaries enter the prompt; the model reads bodies on demand.**
+**0 tools · 0 subprocesses · 0 auto-writes — a relevance-marked summary index in the prompt; bodies stay on disk until the model reads them.**
 
 English | [简体中文](README.zh-CN.md)
 
-Workspace memory for Pi: one `pi-memory/` folder per directory level, one markdown file per memory. The extension puts a **summary index** of your memories into the system prompt; the model decides from the descriptions whether to read a body — bodies are never pushed into context (Freehand-style: the harness decides the least). No tools, no subprocesses, no automatic writes; a collapsible "memory loaded" entry appears in the chat when a new session starts, plus a read-only `/memory` command.
+Workspace memory for Pi: one `pi-memory/` folder per directory level, one markdown file per memory. The extension keeps a **summary index** in the system prompt, marks the entries related to the current request with `★`, and leaves every body on disk — the model reads a file only when it decides to (Freehand-style: the harness decides the least). No tools, no subprocesses, no automatic memory writes; a collapsible "memory loaded" entry appears in the chat at session start, plus a read-only `/memory` command.
+
+## Why pi-memory-folders
+
+|                  | pi-memory-folders                                    | @aoshizuku/pi-memory               | pi-memory-forge                   | jayzeng/pi-memory         |
+| ---------------- | ---------------------------------------------------- | ---------------------------------- | --------------------------------- | ------------------------- |
+| Context per turn | ~100 tokens (small sets); ~50–250 tokens at any size | ~290 resident; ~730 for 30 entries | up to 200 lines / 25 KB           | up to 16K chars + 7 tools |
+| Model tools      | **0**                                                | 0                                  | 0                                 | 7                         |
+| Relevance signal | **★ per request**                                    | —                                  | —                                 | —                         |
+| Freshness        | rescans every run (edits/deletes visible next turn)  | —                                  | session start / tree / compaction | stable snapshot           |
+| Bodies           | read on demand                                       | read on demand                     | read on demand                    | injected                  |
+
+Numbers for the compared extensions come from their own documentation; ours from `npm run bench` and the cost table below.
 
 ## Where files live
 
@@ -28,19 +40,29 @@ description: This project uses pnpm, not npm
 Any details you want.
 ```
 
-- `description` goes into the prompt index (truncated to 80 characters); the model uses it to decide whether to read the body.
+- `description` goes into the index (truncated to 80 characters); write it as a **"when to read"** hint — it is the signal the model uses to decide.
 - Files without frontmatter still show up: the filename and the first body line become the summary.
 - Empty files are listed too, marked `(empty)`.
 
 ## What the model sees
 
-A small `<memory>` block in the system prompt: one instruction line plus an index grouped by level, one line per memory:
+**Small sets (≤12 memories):** a `<memory>` block with the full index, one line per memory, with `★` on the entries related to the current request:
 
 ```
-- use pnpm — This project uses pnpm, not npm (pnpm.md)
+- ★ use pnpm — This project uses pnpm, not npm (pnpm.md)
 ```
 
-Bodies are not injected — the model opens the file with `read` when its description is relevant. The index is rescanned every turn, so a memory written mid-session appears on the next turn. No index file is stored on disk: the index exists only in the system prompt; `pi-memory/` holds nothing but your memory files.
+A separate small section names the focused files: `Memory focus (★): pnpm.md`.
+
+**Larger sets (>12 memories):** the prompt keeps only a pointer:
+
+```
+Memory: 137 files across 4 folders. Full index: ~/.pi/agent/cache/pi-memory/<hash>.md. Read it when a task may depend on prior knowledge.
+```
+
+The full index is written to a derived cache file under the agent directory (atomic write, capped at 150 lines / 12 KB) and read on demand with the built-in `read` tool. `Memory focus (★)` lists the top matching entries with their descriptions, so common questions need no index read at all. Memory files themselves are never written or moved.
+
+The index is rescanned every agent run: edits and deletions appear on the next turn. No index file lives in `pi-memory/`; the cache file is derived data only.
 
 ## What you see at session start
 
@@ -55,14 +77,31 @@ Read-only: lists the memory files discovered for the current session.
 ## Creating and writing
 
 - Nothing is created automatically at session start; when the model actually needs to remember something, it writes `pi-memory/<name>.md` with the built-in `write` tool (`write` creates the folder).
-- The extension itself never writes memory files; it only reads.
+- The extension itself never writes memory files; it only reads. The derived index cache under `~/.pi/agent/cache/pi-memory/` is the only file it maintains.
 - By default memories go to the **current working directory's** `pi-memory/`; only when you explicitly ask for a memory shared across projects does the model write to `~/.pi/agent/pi-memory/`.
 - Parent-level `pi-memory/` folders are discovered and listed but never written to by default.
 - With no memories yet, the hint tells the model the format and location.
 
 ## Context cost
 
-The one-line instruction is ~30–35 tokens; each index line is ~15–25 tokens (name + ≤80-char description + filename). Bodies enter the context only when the model reads them. There is no entry limit; the index grows with the number of memories — the 80-character description cap keeps each line cheap.
+| Scenario      | Per-turn memory tokens                                               |
+| ------------- | -------------------------------------------------------------------- |
+| ≤12 memories  | ~30–35 token instruction + ~15–25 per entry (e.g. ~113 tokens for 4) |
+| 300 memories  | ~50 token pointer + up to 6 focus lines (≈50–250 total)              |
+| 1000 memories | same pointer + focus (≈50–250 total)                                 |
+
+Bodies enter the context only when the model reads them. 300–1000 memory sets therefore cost roughly 40–600× less context than an always-inlined index.
+
+## Performance
+
+Every pi-memory folder is watched (`fs.watch`) and scanned with an mtime cache; unchanged files are never re-read. `npm run bench` on a 200-file set (Windows dev machine):
+
+| Scan               | Mean time |
+| ------------------ | --------- |
+| Cold (cache reset) | ~18.8 ms  |
+| Warm (cache hit)   | ~0.8 µs   |
+
+Warm scans are ~22,000× faster than cold in this benchmark; every 30 s a full stat validation runs to catch any missed filesystem event.
 
 ## Install
 
@@ -81,6 +120,7 @@ pi remove npm:pi-memory-folders
 - No tools (only the read-only `/memory` command)
 - No automatic directory creation, memory writing, or compaction
 - No body injection (the model reads on demand)
+- No embeddings, vector search, or LLM-based recall
 - No multi-line YAML parsing — only the single-line `name:` / `description:` fields
 - No subprocesses, no git writes, no cross-agent sync
 

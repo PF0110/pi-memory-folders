@@ -1,7 +1,7 @@
 {
   "name": "pi-memory-folders",
-  "version": "0.5.1",
-  "description": "Pi memory with 0 tools, 0 subprocesses, 0 auto-writes: plain pi-memory folders, one md per fact, summaries in the prompt, bodies read on demand.",
+  "version": "0.6.0",
+  "description": "Pi memory with 0 tools, 0 subprocesses: plain pi-memory folders, relevance-marked summary index, bodies read on demand; large sets use a lazy index.",
   "type": "module",
   "license": "MIT",
   "author": "PF0110",
@@ -33,6 +33,7 @@
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",
     "test": "vitest run",
+    "bench": "vitest bench",
     "check": "tsc --noEmit && biome check . && vitest run"
   },
   "pi": {
