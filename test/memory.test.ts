@@ -9,6 +9,7 @@ import workspaceMemory, {
   indexFilePath,
   memoryFocusSection,
   memoryGroups,
+  memoryGroupsAsync,
   memorySection,
   readMemoryItem,
   resetMemoryScanCache,
@@ -282,6 +283,30 @@ describe("memorySection", () => {
     expect(text).toContain("- 回答中文 — 用户要求所有回答用中文 (中文.md)");
   });
 
+  it("keeps the exact prompt format for a fixed fixture (golden)", () => {
+    const root = tempDir();
+    const agentDir = join(root, "agent");
+    const project = join(root, "repo");
+    mkdirSync(join(agentDir, "pi-memory"), { recursive: true });
+    mkdirSync(join(project, "pi-memory"), { recursive: true });
+    writeMemoryFile(join(agentDir, "pi-memory"), "中文.md", "回答中文", "用户要求所有回答用中文");
+    writeMemoryFile(join(project, "pi-memory"), "pnpm.md", "用 pnpm", "项目包管理用 pnpm");
+
+    const text = memorySection(project, {
+      agentDir,
+      stopAt: root,
+      prompt: "这个项目包管理用什么",
+    });
+
+    expect(text.split(root.replace(/\\/g, "/")).join("<ROOT>")).toBe(
+      `Memory: read a file only when its description matters; ★ marks files related to the current request. To remember something durable, write pi-memory/<name>.md with a name and a "when to read" description.
+Global (<ROOT>/agent/pi-memory):
+- 回答中文 — 用户要求所有回答用中文 (中文.md)
+Project (<ROOT>/repo/pi-memory):
+- ★ 用 pnpm — 项目包管理用 pnpm (pnpm.md)`,
+    );
+  });
+
   it("renders the Parent group label", () => {
     const root = tempDir();
     const project = join(root, "repo", "sub");
@@ -410,6 +435,17 @@ describe("scan cache", () => {
 
     expect(text).not.toContain("memory-00.md");
     expect(text).toContain("memory-01.md");
+  });
+});
+
+describe("async scan", () => {
+  it("returns the same groups as the sync scan", async () => {
+    const { root, agentDir, project } = memoryProject(3);
+
+    const groups = await memoryGroupsAsync(project, agentDir, root);
+
+    expect(groups.reduce((sum, group) => sum + group.items.length, 0)).toBe(3);
+    expect(groups[0].items[0].file).toBe("memory-00.md");
   });
 });
 

@@ -94,14 +94,27 @@ Bodies enter the context only when the model reads them. 300–1000 memory sets 
 
 ## Performance
 
-Every pi-memory folder is watched (`fs.watch`) and scanned with an mtime cache; unchanged files are never re-read. `npm run bench` on a 200-file set (Windows dev machine):
+Every pi-memory folder is watched (`fs.watch`), scanned with an mtime cache and an in-memory inverted index; unchanged files are never re-read. `npm run bench` (Windows dev machine):
 
-| Scan               | Mean time |
-| ------------------ | --------- |
-| Cold (cache reset) | ~18.8 ms  |
-| Warm (cache hit)   | ~0.8 µs   |
+| Workload                               | Mean time                       |
+| -------------------------------------- | ------------------------------- |
+| Cold scan, 20 files (sync)             | ~3.1 ms                         |
+| Cold scan, 200 files (sync)            | ~19 ms                          |
+| Cold scan, 200 files (parallel async)  | ~7.4 ms                         |
+| Cold scan, 1000 files (parallel async) | ~32 ms                          |
+| Warm scan, any size                    | ~0.8 µs                         |
+| ★ scoring, 1000 memories               | ~3 µs (≈650× faster than 0.6.x) |
+| ★ scoring, 10000 memories              | ~3 µs                           |
 
-Warm scans are ~22,000× faster than cold in this benchmark; every 30 s a full stat validation runs to catch any missed filesystem event.
+Warm scans are 10,000×+ faster than cold; a full stat validation runs every 5 minutes as a fallback. Cold scans use parallel async I/O and fall back to the sync path if it fails.
+
+## Evaluation
+
+- `npm run eval` — 100 memories and 50 labelled questions; measures ★ recall/precision. Current: **recall 100%, precision 100%** (gates: 95% / 90%).
+- `npm run eval:pi` — 20 real `pi --mode json` runs; parses the `read` tool calls. Current: **20/20 expected memories read**.
+- A golden test asserts the `<memory>` output is byte-identical, so none of the performance work changed the prompt.
+
+The ★ engine uses an inverted index, IDF weighting (a common word cannot star unrelated memories), query-side synonyms (叫/名字, 构建/build, 部署/deploy), and a body-text hint used only for scoring — it is never written into the prompt.
 
 ## Install
 

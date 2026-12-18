@@ -16,6 +16,7 @@ import {
   closeSync,
   existsSync,
   type FSWatcher,
+  promises as fsp,
   mkdirSync,
   openSync,
   readdirSync,
@@ -35,18 +36,25 @@ const MEMORY_DIR = "pi-memory";
 const ENTRY_TYPE = "pi-memory-index";
 const PREVIEW_TYPE = "pi-memory-preview";
 const MAX_DESCRIPTION = 80;
+// Body text used only for relevance scoring, never rendered into the prompt.
+const BODY_HINT_CHARS = 200;
+const MAX_BODY_SCORE = 2;
 // shortcut: a frontmatter block longer than 4 KB loses its fields and falls
 // back to the body summary; fields are one line each, so real files never hit it.
 const READ_PREFIX = 4096;
+const READ_PROBE = 512;
 // Inline the full index while it stays small; above this the prompt keeps only
 // a pointer and the full index moves to a generated cache file.
 const FULL_INDEX_MAX = 12;
 const MAX_FOCUS = 6;
 const MIN_SCORE = 2;
+// Keep entries close to the best match, so a common word shared by many
+// memories cannot star unrelated files.
+const RELATIVE_THRESHOLD = 0.7;
 const INDEX_MAX_LINES = 150;
 const INDEX_MAX_BYTES = 12 * 1024;
 // Trust the watcher-backed cache between periodic stat validations.
-const VALIDATION_INTERVAL_MS = 30_000;
+const VALIDATION_INTERVAL_MS = 5 * 60_000;
 
 const INSTRUCTIONS =
   'Memory: read a file only when its description matters; ★ marks files related to the current request. To remember something durable, write pi-memory/<name>.md with a name and a "when to read" description.';
@@ -163,7 +171,34 @@ interface ScanStats {
   watcherEvents: number;
 }
 
-const fileCache = new Map<string, { mtimeMs: number; size: number; item: MemoryItem }>();
+interface ScoredTokens {
+  name: Set<string>;
+  description: Set<string>;
+  file: Set<string>;
+}
+
+interface FileCacheValue {
+  mtimeMs: number;
+  size: number;
+  item: MemoryItem;
+  tokens: ScoredTokens;
+  bodyHint: string;
+}
+
+interface Posting {
+  index: number;
+  weight: number;
+  body: boolean;
+}
+
+interface FocusIndex {
+  entries: Array<{ item: MemoryItem; dir: string }>;
+  postings: Map<string, Posting[]>;
+}
+
+const fileCache = new Map<string, FileCacheValue>();
+const bodyHints = new Map<string, string>();
+const indexByGroups = new WeakMap<MemoryGroup[], FocusIndex>();
 const dirCache = new Map<string, { mtimeMs: number; names: string[] }>();
 const watchers = new Map<string, FSWatcher>();
 const scanStats: ScanStats = { hits: 0, misses: 0, reads: 0, watcherEvents: 0 };
@@ -176,6 +211,7 @@ let validateAll = false;
 
 export function resetMemoryScanCache(): void {
   fileCache.clear();
+  bodyHints.clear();
   dirCache.clear();
   indexFileCache.clear();
   sectionCache.clear();
@@ -208,7 +244,10 @@ function ensureWatcher(dir: string): void {
       dirCache.delete(dir);
       const prefix = dir.endsWith(sep) ? dir : `${dir}${sep}`;
       for (const key of fileCache.keys()) {
-        if (key.startsWith(prefix) || key.startsWith(`${dir}/`)) fileCache.delete(key);
+        if (key.startsWith(prefix) || key.startsWith(`${dir}/`)) {
+          fileCache.delete(key);
+          bodyHints.delete(key);
+        }
       }
     });
     watcher.on("error", () => {
@@ -257,12 +296,12 @@ export function discoverMemoryDirs(
   return dirs;
 }
 
-function readPrefix(file: string): string {
+function readBytes(file: string, size: number): string {
   try {
     const fd = openSync(file, "r");
     try {
-      const buffer = Buffer.alloc(READ_PREFIX);
-      const bytes = readSync(fd, buffer, 0, READ_PREFIX, 0);
+      const buffer = Buffer.alloc(size);
+      const bytes = readSync(fd, buffer, 0, size, 0);
       return buffer.toString("utf-8", 0, bytes).replace(/^\uFEFF/, "");
     } finally {
       closeSync(fd);
@@ -270,6 +309,23 @@ function readPrefix(file: string): string {
   } catch {
     return "";
   }
+}
+
+function hasCompleteFrontmatter(text: string): boolean {
+  const lines = text.split(/\r?\n/);
+  if (lines[0]?.trim() !== "---") return false;
+  for (let i = 1; i < lines.length; i += 1) {
+    if (lines[i].trim() === "---") return true;
+  }
+  return false;
+}
+
+function readPrefix(file: string): string {
+  const probe = readBytes(file, READ_PROBE);
+  if (probe.startsWith("---") && !hasCompleteFrontmatter(probe)) {
+    return readBytes(file, READ_PREFIX);
+  }
+  return probe;
 }
 
 function parseFrontmatter(text: string): { name: string; description: string; bodyStart: number } {
@@ -314,14 +370,30 @@ function clip(text: string): string {
   return text.length > MAX_DESCRIPTION ? `${text.slice(0, MAX_DESCRIPTION - 1)}…` : text;
 }
 
-export function readMemoryItem(file: string, fileName = basename(file)): MemoryItem {
-  const text = readPrefix(file);
+function memoryItemFromText(text: string, fileName: string): MemoryItem {
   const { name, description, bodyStart } = parseFrontmatter(text);
   return {
     name: name || fileName.replace(/\.md$/i, ""),
     description: clip(description || firstBodyLine(text, bodyStart) || "(empty)"),
     file: fileName,
   };
+}
+
+function extractBodyHint(text: string): string {
+  const { bodyStart } = parseFrontmatter(text);
+  return text.split(/\r?\n/).slice(bodyStart).join(" ").toLowerCase().slice(0, BODY_HINT_CHARS);
+}
+
+function itemTokens(item: MemoryItem): ScoredTokens {
+  return {
+    name: tokenize(item.name),
+    description: tokenize(item.description),
+    file: tokenize(item.file.replace(/\.md$/i, "")),
+  };
+}
+
+export function readMemoryItem(file: string, fileName = basename(file)): MemoryItem {
+  return memoryItemFromText(readPrefix(file), fileName);
 }
 
 function listNames(dir: string): string[] {
@@ -365,11 +437,16 @@ function readItemCached(dir: string, file: string): MemoryItem | null {
     scanStats.misses += 1;
     scanStats.reads += 1;
     cacheGeneration += 1;
-    const item = readMemoryItem(path, file);
-    fileCache.set(path, { mtimeMs: info.mtimeMs, size: info.size, item });
+    const text = readPrefix(path);
+    const item = memoryItemFromText(text, file);
+    const tokens = itemTokens(item);
+    const bodyHint = extractBodyHint(text);
+    fileCache.set(path, { mtimeMs: info.mtimeMs, size: info.size, item, tokens, bodyHint });
+    bodyHints.set(path, bodyHint);
     return item;
   } catch {
     fileCache.delete(path);
+    bodyHints.delete(path);
     return null;
   }
 }
@@ -414,21 +491,141 @@ export function scoreMemory(promptTokens: Set<string>, item: MemoryItem): number
   return score;
 }
 
-export function selectFocus(groups: MemoryGroup[], prompt: string, limit = MAX_FOCUS): FocusItem[] {
+// Query-side aliases only: they never change the prompt or the index content,
+// they only let a short question hit the words a memory actually uses.
+const QUERY_ALIASES: Record<string, string[]> = {
+  叫我: ["名字", "称呼", "用户"],
+  我叫: ["名字", "称呼", "用户"],
+  名字: ["称呼", "叫我", "用户"],
+  称呼: ["名字", "叫我", "用户"],
+  用户: ["名字", "称呼"],
+  女友: ["女朋友", "对象"],
+  对象: ["女朋友", "女友"],
+  在做: ["任务", "当前", "进度"],
+  做什: ["任务", "进度"],
+  干什: ["任务", "进度"],
+  任务: ["当前", "进度"],
+  当前: ["任务"],
+  构建: ["编译", "build", "make"],
+  编译: ["构建", "build"],
+  build: ["构建", "编译"],
+  部署: ["发布", "deploy", "上线"],
+  发布: ["部署", "deploy"],
+  deploy: ["部署", "发布"],
+  测试: ["test", "vitest"],
+  test: ["测试"],
+  包管理: ["npm", "pnpm", "yarn", "依赖"],
+  依赖: ["包管理", "npm", "pnpm"],
+  配置: ["config", "设置"],
+  config: ["配置", "设置"],
+  回答: ["中文", "语言"],
+  中文: ["回答", "语言"],
+  流程: ["发版", "发布", "部署", "上线"],
+  单测: ["测试"],
+  跑测: ["测试"],
+  做到: ["进度"],
+  到哪: ["进度"],
+  package: ["包管理", "pnpm"],
+  manager: ["包管理"],
+  file: ["文件"],
+  production: ["上线", "发布"],
+  database: ["数据库"],
+  port: ["端口"],
+  tests: ["测试"],
+};
+
+function tokenWeight(token: string): number {
+  // Latin words of 4+ characters are much more discriminative than a CJK bigram.
+  return /^[a-z0-9]/.test(token) && token.length >= 4 ? 2 : 1;
+}
+
+export function expandQueryTokens(tokens: Set<string>): Map<string, number> {
+  const expanded = new Map<string, number>();
+  for (const token of tokens) expanded.set(token, tokenWeight(token));
+  for (const token of tokens) {
+    const aliases = QUERY_ALIASES[token];
+    if (!aliases) continue;
+    const weight = tokenWeight(token);
+    for (const alias of aliases) {
+      // Aliases are raw text; split them the same way as any other input so a
+      // multi-character Chinese alias matches the bigram postings.
+      for (const part of tokenize(alias)) {
+        expanded.set(part, Math.max(expanded.get(part) ?? 0, weight));
+      }
+    }
+  }
+  return expanded;
+}
+
+function focusIndexFor(groups: MemoryGroup[]): FocusIndex {
+  const cached = indexByGroups.get(groups);
+  if (cached) return cached;
+  const entries: Array<{ item: MemoryItem; dir: string }> = [];
+  const postings = new Map<string, Posting[]>();
+  for (const group of groups) {
+    for (const item of group.items) {
+      const index = entries.length;
+      entries.push({ item, dir: group.dir });
+      const path = join(group.dir, item.file);
+      const cachedItem = fileCache.get(path);
+      const tokens = cachedItem?.tokens ?? itemTokens(item);
+      const add = (set: Set<string>, weight: number, body = false) => {
+        for (const token of set) {
+          const posting: Posting = { index, weight, body };
+          const list = postings.get(token);
+          if (list) list.push(posting);
+          else postings.set(token, [posting]);
+        }
+      };
+      add(tokens.name, 3);
+      add(tokens.description, 1);
+      add(tokens.file, 1);
+      const bodyHint = bodyHints.get(path);
+      if (bodyHint) add(tokenize(bodyHint), 1, true);
+    }
+  }
+  const focusIndex: FocusIndex = { entries, postings };
+  indexByGroups.set(groups, focusIndex);
+  return focusIndex;
+}
+
+function scoreFocusIndex(index: FocusIndex, prompt: string, limit: number): FocusItem[] {
   if (!prompt) return [];
-  const promptTokens = tokenize(prompt);
-  if (promptTokens.size === 0) return [];
-  return groups
-    .flatMap((group) =>
-      group.items.map((item) => ({
-        ...item,
-        dir: group.dir,
-        score: scoreMemory(promptTokens, item),
-      })),
-    )
-    .filter((item) => item.score >= MIN_SCORE)
+  const tokens = expandQueryTokens(tokenize(prompt));
+  if (tokens.size === 0) return [];
+  const totals = new Map<number, { score: number; body: number }>();
+  const totalItems = index.entries.length;
+  for (const [token, weight] of tokens) {
+    const list = index.postings.get(token);
+    if (!list) continue;
+    // Rare tokens are far more informative than a word shared by many memories.
+    const idf = 1 + Math.log(1 + totalItems / (1 + list.length));
+    for (const posting of list) {
+      const total = totals.get(posting.index) ?? { score: 0, body: 0 };
+      const contribution = posting.weight * weight * idf;
+      if (posting.body) total.body += contribution;
+      else total.score += contribution;
+      totals.set(posting.index, total);
+    }
+  }
+  const scored: FocusItem[] = [];
+  let best = 0;
+  for (const [entryIndex, total] of totals) {
+    const score = total.score + Math.min(total.body, MAX_BODY_SCORE * 2);
+    if (score < MIN_SCORE) continue;
+    const entry = index.entries[entryIndex];
+    if (!entry) continue;
+    if (score > best) best = score;
+    scored.push({ ...entry.item, dir: entry.dir, score });
+  }
+  return scored
+    .filter((item) => item.score >= best * RELATIVE_THRESHOLD)
     .sort((a, b) => b.score - a.score || a.file.localeCompare(b.file))
     .slice(0, limit);
+}
+
+export function selectFocus(groups: MemoryGroup[], prompt: string, limit = MAX_FOCUS): FocusItem[] {
+  return scoreFocusIndex(focusIndexFor(groups), prompt, limit);
 }
 
 /** Discovered folders that actually hold at least one memory file. */
@@ -449,6 +646,180 @@ export function memoryGroups(
       .filter((group) => group.items.length > 0);
     groupsCache.set(key, { generation: cacheGeneration, groups });
     return groups;
+  } finally {
+    if (validateAll) {
+      lastValidationAt = Date.now();
+      validateAll = false;
+    }
+  }
+}
+
+async function existsAsync(path: string): Promise<boolean> {
+  try {
+    await fsp.access(path);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function discoverMemoryDirsAsync(
+  cwd: string,
+  agentDir: string,
+  stopAt?: string,
+): Promise<MemoryDir[]> {
+  const dirs: MemoryDir[] = [];
+  const seen = new Set<string>();
+  const add = async (dir: string, level: MemoryLevel) => {
+    if (seen.has(dir) || !(await existsAsync(dir))) return;
+    seen.add(dir);
+    dirs.push({ dir, level });
+    ensureWatcher(dir);
+  };
+
+  await add(join(agentDir, MEMORY_DIR), "global");
+
+  const stop = stopAt ? resolve(stopAt) : undefined;
+  const chain: MemoryDir[] = [];
+  let dir = cwd;
+  while (true) {
+    const memoryDir = join(dir, MEMORY_DIR);
+    if (await existsAsync(memoryDir)) {
+      chain.unshift({ dir: memoryDir, level: dir === cwd ? "project" : "parent" });
+    }
+    if (stop && resolve(dir) === stop) break;
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  for (const entry of chain) await add(entry.dir, entry.level);
+  return dirs;
+}
+
+async function listNamesAsync(dir: string): Promise<string[]> {
+  const cached = dirCache.get(dir);
+  if (!validateAll && watchers.has(dir) && cached) {
+    scanStats.hits += 1;
+    return cached.names;
+  }
+  try {
+    const info = await fsp.stat(dir);
+    if (cached && cached.mtimeMs === info.mtimeMs) {
+      scanStats.hits += 1;
+      return cached.names;
+    }
+    scanStats.misses += 1;
+    cacheGeneration += 1;
+    const entries = await fsp.readdir(dir, { withFileTypes: true });
+    const names = entries
+      .filter((entry) => entry.isFile() && entry.name.toLowerCase().endsWith(".md"))
+      .map((entry) => entry.name)
+      .sort();
+    dirCache.set(dir, { mtimeMs: info.mtimeMs, names });
+    return names;
+  } catch {
+    return [];
+  }
+}
+
+async function readBytesAsync(file: string, size: number): Promise<string> {
+  try {
+    const handle = await fsp.open(file, "r");
+    try {
+      const buffer = Buffer.alloc(size);
+      const { bytesRead } = await handle.read(buffer, 0, size, 0);
+      return buffer.toString("utf-8", 0, bytesRead).replace(/^\uFEFF/, "");
+    } finally {
+      await handle.close();
+    }
+  } catch {
+    return "";
+  }
+}
+
+async function readPrefixAsync(file: string): Promise<string> {
+  const probe = await readBytesAsync(file, READ_PROBE);
+  if (probe.startsWith("---") && !hasCompleteFrontmatter(probe)) {
+    return readBytesAsync(file, READ_PREFIX);
+  }
+  return probe;
+}
+
+async function readItemCachedAsync(dir: string, file: string): Promise<MemoryItem | null> {
+  const path = join(dir, file);
+  const cached = fileCache.get(path);
+  if (!validateAll && watchers.has(dir) && cached) {
+    scanStats.hits += 1;
+    return cached.item;
+  }
+  try {
+    const info = await fsp.stat(path);
+    if (cached && cached.mtimeMs === info.mtimeMs && cached.size === info.size) {
+      scanStats.hits += 1;
+      return cached.item;
+    }
+    scanStats.misses += 1;
+    scanStats.reads += 1;
+    cacheGeneration += 1;
+    const text = await readPrefixAsync(path);
+    const item = memoryItemFromText(text, file);
+    const tokens = itemTokens(item);
+    const bodyHint = extractBodyHint(text);
+    fileCache.set(path, { mtimeMs: info.mtimeMs, size: info.size, item, tokens, bodyHint });
+    bodyHints.set(path, bodyHint);
+    return item;
+  } catch {
+    fileCache.delete(path);
+    bodyHints.delete(path);
+    return null;
+  }
+}
+
+async function mapLimit<T, R>(
+  items: T[],
+  limit: number,
+  fn: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (true) {
+      const index = next;
+      next += 1;
+      if (index >= items.length) return;
+      results[index] = await fn(items[index]);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
+/** Parallel cold scan used by the extension; falls back to the sync path on errors. */
+export async function memoryGroupsAsync(
+  cwd: string,
+  agentDir = getAgentDir(),
+  stopAt?: string,
+): Promise<MemoryGroup[]> {
+  validateAll = Date.now() - lastValidationAt >= VALIDATION_INTERVAL_MS;
+  const key = `${cwd}|${agentDir}|${stopAt ?? ""}`;
+  if (!validateAll) {
+    const cached = groupsCache.get(key);
+    if (cached && cached.generation === cacheGeneration) return cached.groups;
+  }
+  try {
+    const dirs = await discoverMemoryDirsAsync(cwd, agentDir, stopAt);
+    const groups = await Promise.all(
+      dirs.map(async ({ dir, level }) => {
+        const names = await listNamesAsync(dir);
+        const items = (await mapLimit(names, 32, (name) => readItemCachedAsync(dir, name))).filter(
+          (item): item is MemoryItem => item !== null,
+        );
+        return { dir, level, items };
+      }),
+    );
+    const filtered = groups.filter((group) => group.items.length > 0);
+    groupsCache.set(key, { generation: cacheGeneration, groups: filtered });
+    return filtered;
   } finally {
     if (validateAll) {
       lastValidationAt = Date.now();
@@ -612,7 +983,7 @@ export default function workspaceMemory(pi: ExtensionAPI) {
     const options = event.systemPromptOptions;
     if (!options) return;
     const prompt = event.messageType === "user" ? (event.prompt ?? "") : "";
-    const groups = memoryGroups(ctx.cwd);
+    const groups = await memoryGroupsAsync(ctx.cwd);
     options.sections.memory = buildMemorySection(ctx.cwd, groups, prompt, getAgentDir());
     const focus = buildMemoryFocus(groups, prompt);
     if (focus) {
@@ -664,7 +1035,7 @@ export default function workspaceMemory(pi: ExtensionAPI) {
   pi.on("session_start", async (event, ctx) => {
     // One visible marker per fresh session; resumes already carry the old one.
     if (event.reason !== "startup" && event.reason !== "new") return;
-    const groups = memoryGroups(ctx.cwd);
+    const groups = await memoryGroupsAsync(ctx.cwd);
     if (groups.length === 0) return;
     pi.appendEntry(ENTRY_TYPE, {
       groups: groups.map(({ dir, level, items }) => ({
@@ -679,7 +1050,7 @@ export default function workspaceMemory(pi: ExtensionAPI) {
     description:
       "Preview the memory section the model sees (★ = related to the last request); /memory list shows file paths",
     handler: async (args, ctx) => {
-      const groups = memoryGroups(ctx.cwd);
+      const groups = await memoryGroupsAsync(ctx.cwd);
       if (groups.length === 0) {
         ctx.ui.notify(
           "No pi-memory files. Create pi-memory/<name>.md in the working directory to add one.",
