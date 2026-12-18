@@ -1,10 +1,10 @@
 {
   "name": "pi-memory-folders",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Pi memory with 0 tools, 0 subprocesses, 0 auto-writes: plain pi-memory folders, one md per fact, summaries in the prompt, bodies read on demand.",
   "type": "module",
   "license": "MIT",
-  "author": "PF",
+  "author": "PF0110",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/PF0110/pi-memory-folders.git"
@@ -15,12 +15,13 @@
     "pi-coding-agent",
     "memory",
     "context",
-    "MEMORY.md",
+    "pi-memory",
     "workspace-memory"
   ],
   "files": [
     "extensions",
     "README.md",
+    "README.zh-CN.md",
     "LICENSE"
   ],
   "publishConfig": {

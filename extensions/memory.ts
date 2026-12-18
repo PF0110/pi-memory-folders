@@ -214,7 +214,7 @@ export default function workspaceMemory(pi: ExtensionAPI) {
       .join(", ");
     const box = new Box(1, 1, (text) => theme.bg("customMessageBg", text));
     const summary = `pi-memory · ${count} file${count === 1 ? "" : "s"}`;
-    const hint = expanded ? "" : " · Ctrl+O 展开";
+    const hint = expanded ? "" : " · Ctrl+O to expand";
     box.addChild(new Text(`${theme.bold(summary)} ${theme.fg("dim", `(${levels}${hint})`)}`));
     if (expanded) {
       for (const group of data.groups) {
