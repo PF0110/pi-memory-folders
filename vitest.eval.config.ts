@@ -4,5 +4,6 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["eval/**/*.test.ts"],
+    exclude: ["node_modules/**", "eval/holdout2.test.ts"],
   },
 });

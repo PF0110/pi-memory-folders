@@ -110,9 +110,14 @@ Warm scans are 10,000×+ faster than cold; a full stat validation runs every 5 m
 
 ## Evaluation
 
-- `npm run eval` — 100 memories and 50 labelled questions; measures ★ recall/precision. Current: **recall 100%, precision 100%** (gates: 95% / 90%).
-- `npm run eval:pi` — 20 real `pi --mode json` runs; parses the `read` tool calls. Current: **20/20 expected memories read**.
-- A golden test asserts the `<memory>` output is byte-identical, so none of the performance work changed the prompt.
+| Set                                            | ★ recall                                 | ★ precision | Notes                                                                     |
+| ---------------------------------------------- | ---------------------------------------- | ----------- | ------------------------------------------------------------------------- |
+| Tuning set (`npm run eval`)                    | 100%                                     | 100%        | authored together with the engine — a regression gate, **not validation** |
+| Blind dev holdout (`eval/holdout`)             | 75.0%                                    | 50.9%       | authored independently; used to study failures                            |
+| **Blind final holdout (`npm run eval:final`)** | **66.7%**                                | **32.0%**   | authored by agents that never saw the code; run once, never tuned on      |
+| Real pi (`npm run eval:pi --holdout`)          | **31/32 = 96.9%** expected memories read | —           | the model explores the index and extra files, compensating for missed ★   |
+
+The gap is the honest limitation of literal keyword matching: paraphrased questions (e.g. "拉代码" vs "启动项目") share no tokens, so ★ misses; common words make it mark too many candidates. The extension stays lightweight and real-pi behavior is strong, but deterministic ★ quality is **not** at the 95% / 90% gate. A golden test asserts the `<memory>` output is byte-identical.
 
 The ★ engine uses an inverted index, IDF weighting (a common word cannot star unrelated memories), query-side synonyms (叫/名字, 构建/build, 部署/deploy), and a body-text hint used only for scoring — it is never written into the prompt.
 

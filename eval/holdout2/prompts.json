@@ -1,0 +1,162 @@
+[
+  {
+    "prompt": "Where should a new joiner start in the first week?",
+    "expect": ["platform-overview.md"]
+  },
+  {
+    "prompt": "Can a DAG add nodes dynamically at runtime?",
+    "expect": ["dag-model.md"]
+  },
+  {
+    "prompt": "Do jobs under 2GB run on DuckDB by default?",
+    "expect": ["execution-engine.md"]
+  },
+  {
+    "prompt": "Can business SQL connect to external databases directly?",
+    "expect": ["connector-layer.md"]
+  },
+  {
+    "prompt": "Can I query the metadata database directly for reporting?",
+    "expect": ["metadata-store.md"]
+  },
+  {
+    "prompt": "cron 支持秒级吗，时区固定吗？",
+    "expect": ["scheduler-cron.md"]
+  },
+  {
+    "prompt": "跨 DAG 依赖能写死时间吗？",
+    "expect": ["dependency-rules.md"]
+  },
+  {
+    "prompt": "手动触发的实例会让下游当成正常产出吗？",
+    "expect": ["manual-trigger.md"]
+  },
+  {
+    "prompt": "DAG 回滚会影响已经跑完的实例吗？",
+    "expect": ["dag-versioning.md"]
+  },
+  {
+    "prompt": "行数波动阈值拍多少合适？",
+    "expect": ["dq-thresholds.md"]
+  },
+  {
+    "prompt": "上游删了一列，平台会自动放行吗？",
+    "expect": ["schema-drift.md"]
+  },
+  {
+    "prompt": "DWD 层出现重复数据会自动去重吗？",
+    "expect": ["uniqueness-check.md"]
+  },
+  {
+    "prompt": "校验失败的数据还能救回来吗？",
+    "expect": ["quarantine.md"]
+  },
+  {
+    "prompt": "能从 ODS 直接给报表供数吗？",
+    "expect": ["warehouse-layers.md"]
+  },
+  {
+    "prompt": "事实表的单分区多大合适？",
+    "expect": ["partition-strategy.md"]
+  },
+  {
+    "prompt": "How long is ODS data retained?",
+    "expect": ["retention.md"]
+  },
+  {
+    "prompt": "生产环境能直接 kubectl 改 Deployment 吗？",
+    "expect": ["k8s-layout.md"]
+  },
+  {
+    "prompt": "周五能发非紧急版本吗？",
+    "expect": ["release-process.md"]
+  },
+  {
+    "prompt": "How do we roll back a broken release?",
+    "expect": ["rollback.md"]
+  },
+  {
+    "prompt": "任务成功率低于多少要叫值班？",
+    "expect": ["key-metrics.md"]
+  },
+  {
+    "prompt": "调度突然完全不触发，先按什么步骤处理？",
+    "expect": ["incident-playbook.md"]
+  },
+  {
+    "prompt": "任务突然变慢先查什么？",
+    "expect": ["job-latency.md"]
+  },
+  {
+    "prompt": "developer 角色能改生产配置吗？",
+    "expect": ["rbac-model.md"]
+  },
+  {
+    "prompt": "查询结果里的手机号会脱敏吗？",
+    "expect": ["data-masking.md"]
+  },
+  {
+    "prompt": "紧急生产变更能先做后补单吗？",
+    "expect": ["approval-flow.md"]
+  },
+  {
+    "prompt": "How many approvals does a scheduler core change need?",
+    "expect": ["code-review.md"]
+  },
+  {
+    "prompt": "触发方式改造现在到哪一步了？",
+    "expect": ["current-scheduler-migration.md"]
+  },
+  {
+    "prompt": "Does 'domain' here mean a business tenant, not DNS?",
+    "expect": ["platform-glossary.md"]
+  },
+  {
+    "prompt": "改调度周期后发现要补两个月历史，自动补跑够吗？",
+    "expect": ["catchup.md", "backfill.md"]
+  },
+  {
+    "prompt": "节点超时和失败重试的默认规则是什么？",
+    "expect": ["sla-timeout.md", "retry-policy.md"]
+  },
+  {
+    "prompt": "列级血缘现在覆盖 Spark 了吗？",
+    "expect": ["lineage-design.md", "current-lineage-column.md"]
+  },
+  {
+    "prompt": "block 级质量告警会通知谁、会停下游吗？",
+    "expect": ["dq-severity.md", "dq-alert-routing.md"]
+  },
+  {
+    "prompt": "Spark 任务 OOM，executor 内存怎么调？",
+    "expect": []
+  },
+  {
+    "prompt": "Kafka 消费积压怎么处理？",
+    "expect": []
+  },
+  {
+    "prompt": "Flink 作业怎么提交到 YARN？",
+    "expect": []
+  },
+  {
+    "prompt": "公司 VPN 怎么申请？",
+    "expect": []
+  },
+  {
+    "prompt": "DAG 画布能导出 PNG 吗？",
+    "expect": []
+  },
+  {
+    "prompt": "怎么申请出差报销？",
+    "expect": []
+  },
+  {
+    "prompt": "Python 3.12 怎么安装？",
+    "expect": []
+  },
+  {
+    "prompt": "邮件组怎么申请？",
+    "expect": []
+  }
+]

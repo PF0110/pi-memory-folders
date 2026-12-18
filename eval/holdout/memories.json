@@ -1,0 +1,602 @@
+[
+  {
+    "file": "project-overview.md",
+    "name": "项目概览",
+    "description": "Kestrel 是一个面向中小零售商的订单管理 SaaS，前端 React，后端 Fastify。",
+    "body": "核心模块包括订单、库存、结算和报表，代码在同一个 pnpm monorepo 里。新同学先读这篇再看目录结构。"
+  },
+  {
+    "file": "repo-structure.md",
+    "name": "仓库结构",
+    "description": "apps 放可部署服务，packages 放共享库，改代码前先确认边界。",
+    "body": "apps/web 是前端，apps/api 是后端，packages/ui 和 packages/shared 禁止反向依赖 app。"
+  },
+  {
+    "file": "tech-stack.md",
+    "name": "技术栈",
+    "description": "选型记录：React 18、Fastify、PostgreSQL 16、Prisma 和 Redis。",
+    "body": "除非有明确收益，不引入新的运行时依赖；新增依赖需要在 PR 里说明理由。"
+  },
+  {
+    "file": "pnpm-usage.md",
+    "name": "包管理器",
+    "description": "统一用 pnpm 9，禁止混用 npm 或 yarn，lockfile 必须提交。",
+    "body": "安装依赖用 pnpm install，添加依赖用 pnpm add -F <package>，不要手动改 package.json 里的版本。"
+  },
+  {
+    "file": "pnpm-workspace.md",
+    "name": "Workspace 布局",
+    "description": "workspace 协议管理内部包，发布前记得先跑 pnpm build。",
+    "body": "内部依赖统一写 workspace:*，版本由 changesets 统一提升，不要在子包里写死版本号。"
+  },
+  {
+    "file": "turbo-pipeline.md",
+    "name": "Turbo 任务编排",
+    "description": "turbo.json 定义 build/test/lint 的依赖关系，缓存命中率低时先看 inputs。",
+    "body": "远程缓存通过 TURBO_TOKEN 开启，CI 和本地共用同一份缓存；改 pipeline 后要同步更新 CI。"
+  },
+  {
+    "file": "typescript-config.md",
+    "name": "TypeScript 配置",
+    "description": "根 tsconfig 只放公共选项，各包自己 extends，不要复制粘贴。",
+    "body": "strict 全开，不允许用 any 逃逸；路径别名统一用 @kestrel/*。"
+  },
+  {
+    "file": "vite-setup.md",
+    "name": "前端构建",
+    "description": "Web 端用 Vite，开发端口 5173，代理 /api 到本地 3000。",
+    "body": "生产构建输出到 dist，资源哈希由 Vite 默认策略处理；不要手动改 build.rollupOptions 除非有性能问题。"
+  },
+  {
+    "file": "esbuild-api.md",
+    "name": "API 打包",
+    "description": "API 用 esbuild 打包成单文件，启动命令是 node dist/server.js。",
+    "body": "打包时 external 掉原生模块，Docker 镜像只拷贝 dist 和生产依赖。"
+  },
+  {
+    "file": "monorepo-deps.md",
+    "name": "依赖版本统一",
+    "description": "同类库只保留一个版本，升级前先跑全量测试。",
+    "body": "React、Prisma、zod 的版本在根 package.json 锁定，子包通过 peer 或 workspace 引用。"
+  },
+  {
+    "file": "node-version.md",
+    "name": "Node Version",
+    "description": "Node 22 LTS everywhere; the repo pins it in .nvmrc.",
+    "body": "CI reads .nvmrc through actions/setup-node instead of hardcoding a version."
+  },
+  {
+    "file": "env-vars.md",
+    "name": "环境变量",
+    "description": "环境变量清单在 packages/shared/src/env.ts 里用 zod 校验。",
+    "body": "新增变量必须同时更新 .env.example、部署配置和 README 的说明，缺失时启动直接失败。"
+  },
+  {
+    "file": "local-dev-setup.md",
+    "name": "本地启动",
+    "description": "第一次跑项目按这里的顺序来，能少踩很多坑。",
+    "body": "先 pnpm install，再 docker compose up -d 起依赖，然后 pnpm db:migrate 和 pnpm dev。"
+  },
+  {
+    "file": "docker-compose-dev.md",
+    "name": "本地依赖容器",
+    "description": "本地 Postgres 和 Redis 用 docker compose 起，端口不要改。",
+    "body": "数据卷在 .docker-data 下，重置数据库直接 docker compose down -v。"
+  },
+  {
+    "file": "dev-seed-data.md",
+    "name": "种子数据",
+    "description": "pnpm db:seed 会写入演示租户和几十条订单。",
+    "body": "种子脚本是幂等的，重复执行不会产生重复数据；只在本地和预览环境使用。"
+  },
+  {
+    "file": "vitest-config.md",
+    "name": "单元测试",
+    "description": "单元测试用 Vitest，测试文件和源码同目录，命名 *.test.ts。",
+    "body": "跑单个文件用 pnpm vitest run path/to/file.test.ts，不要用 watch 模式跑 CI。"
+  },
+  {
+    "file": "playwright-e2e.md",
+    "name": "端到端测试",
+    "description": "E2E 覆盖登录、下单和退款主流程，跑之前要先起本地服务。",
+    "body": "Playwright 默认 headless，失败时保留 trace 和截图；CI 上分片跑，本地不用开分片。"
+  },
+  {
+    "file": "test-data-fixtures.md",
+    "name": "测试夹具",
+    "description": "共享工厂函数在 packages/shared/test/factories，别在用例里手写大对象。",
+    "body": "工厂支持覆盖字段，默认值保持最小可用；改动工厂要检查所有引用它的测试。"
+  },
+  {
+    "file": "coverage-thresholds.md",
+    "name": "覆盖率门槛",
+    "description": "行覆盖不低于 75%，核心计费模块要求 90%。",
+    "body": "覆盖率只统计 src 下被引用到的文件，生成代码和类型声明排除在外。"
+  },
+  {
+    "file": "flaky-tests.md",
+    "name": "不稳定测试",
+    "description": "遇到偶发失败先记录 issue，不要直接 retry 掩盖问题。",
+    "body": "连续三次失败才允许重跑；定位后要么修根因，要么删除没有价值的用例。"
+  },
+  {
+    "file": "github-actions-ci.md",
+    "name": "CI 流水线",
+    "description": "PR 会跑 lint、typecheck、单测和 E2E，全部通过才能合并。",
+    "body": "workflow 在 .github/workflows/ci.yml，矩阵只保留 Node 22，减少无效组合。"
+  },
+  {
+    "file": "ci-cache.md",
+    "name": "CI 缓存",
+    "description": "pnpm store 和 Turbo 缓存都做了持久化，key 按 lockfile 哈希。",
+    "body": "缓存命中率突然下降通常是 lockfile 变动或 runner 镜像升级，先看这两处。"
+  },
+  {
+    "file": "preview-deploys.md",
+    "name": "预览环境",
+    "description": "每个 PR 自动部署到 preview-<编号>.kestrel.dev，合并后销毁。",
+    "body": "预览环境用独立的数据库 schema，避免和 staging 数据混在一起。"
+  },
+  {
+    "file": "production-deploy.md",
+    "name": "生产发布",
+    "description": "生产发布走 merge 到 main 后自动触发，工作日 10:00-16:00 之外需要审批。",
+    "body": "发布前确认迁移可回滚，发布后在监控面板观察 15 分钟错误率和延迟。"
+  },
+  {
+    "file": "rollback-runbook.md",
+    "name": "回滚手册",
+    "description": "线上异常时按这里一步步回滚，不要临时想命令。",
+    "body": "优先回滚应用镜像，数据库迁移只在确认不可逆时才做前向修复。"
+  },
+  {
+    "file": "docker-image.md",
+    "name": "镜像构建",
+    "description": "生产镜像基于 node:22-alpine，多阶段构建，最终只保留运行产物。",
+    "body": "镜像标签用 git sha，latest 只用于本地；构建参数不要传密钥。"
+  },
+  {
+    "file": "k8s-manifests.md",
+    "name": "K8s 清单",
+    "description": "部署清单在 deploy/k8s，用 kustomize 区分 staging 和 prod。",
+    "body": "改副本数或资源限制要同步更新 HPA 配置，避免互相覆盖。"
+  },
+  {
+    "file": "feature-flags.md",
+    "name": "功能开关",
+    "description": "新功能默认关，按租户灰度，开关名统一 kebab-case。",
+    "body": "开关放 Unleash，清理已全量的开关要单独提 PR，别让死代码一直留着。"
+  },
+  {
+    "file": "release-process.md",
+    "name": "发版流程",
+    "description": "两周一个版本，周三切 release 分支，周四验证，周五发。",
+    "body": "发版前冻结 main，只接受 blocker 修复；版本号由 changesets 生成。"
+  },
+  {
+    "file": "changesets.md",
+    "name": "变更记录",
+    "description": "每个用户可见的改动都要加 changeset，patch 或 minor 按影响面选。",
+    "body": "changeset 描述写给用户看，不要直接复制 commit message。"
+  },
+  {
+    "file": "semver-policy.md",
+    "name": "版本号策略",
+    "description": "对外 SDK 严格遵守 semver，内部包可以放宽。",
+    "body": "破坏性改动必须升 major 并在 CHANGELOG 里写迁移步骤。"
+  },
+  {
+    "file": "hotfix-guide.md",
+    "name": "紧急修复",
+    "description": "线上 P0 从 main 拉 hotfix 分支，修完直接走加急发布。",
+    "body": "hotfix 合并后要回合并到 develop，避免下个版本丢失修复。"
+  },
+  {
+    "file": "branch-strategy.md",
+    "name": "分支模型",
+    "description": "主干开发，功能分支从 main 拉，命名 feat/xxx 或 fix/xxx。",
+    "body": "分支寿命尽量不超过三天，长期分支容易积累冲突。"
+  },
+  {
+    "file": "commit-convention.md",
+    "name": "Commit Messages",
+    "description": "Conventional Commits, subject under 50 chars; types are feat, fix, chore, docs, refactor and test.",
+    "body": "Scope is the package name. Keep unrelated changes in separate commits."
+  },
+  {
+    "file": "pr-review-checklist.md",
+    "name": "PR 评审清单",
+    "description": "Review 时重点看边界条件、错误处理和测试，格式问题交给 CI。",
+    "body": "作者自测说明要写清楚；超过 400 行的 PR 建议拆分。"
+  },
+  {
+    "file": "git-hooks.md",
+    "name": "Git Hooks",
+    "description": "提交前自动跑 lint-staged 和 typecheck，慢的话只检查改动文件。",
+    "body": "hooks 用 husky 管理，不要用 --no-verify 绕过，除非确认是误报。"
+  },
+  {
+    "file": "rebase-vs-merge.md",
+    "name": "变基约定",
+    "description": "功能分支同步 main 用 rebase，合并回 main 用 squash merge。",
+    "body": "已经推送并被他人拉取的分支不要强推，避免打乱别人的工作区。"
+  },
+  {
+    "file": "git-lfs.md",
+    "name": "大文件处理",
+    "description": "图片和字体走 Git LFS，阈值 1MB，二进制文件不要直接提交。",
+    "body": "新克隆仓库要先 git lfs install，否则拿到的是指针文件。"
+  },
+  {
+    "file": "database-schema.md",
+    "name": "数据库 Schema",
+    "description": "核心表是 orders、order_items、inventory 和 tenants，所有表带 tenant_id。",
+    "body": "主键统一用 uuid v7，时间字段用 timestamptz，软删除用 deleted_at。"
+  },
+  {
+    "file": "prisma-usage.md",
+    "name": "Prisma 使用",
+    "description": "数据访问统一走 Prisma Client，不要在业务层拼 SQL。",
+    "body": "复杂报表查询可以放 raw query，但要参数化并加注释说明原因。"
+  },
+  {
+    "file": "migration-workflow.md",
+    "name": "迁移流程",
+    "description": "改 schema 先改 prisma/schema.prisma，再 pnpm db:migrate 生成迁移。",
+    "body": "迁移文件要提交到仓库，禁止在生产直接 prisma db push。"
+  },
+  {
+    "file": "db-indexes.md",
+    "name": "索引约定",
+    "description": "高频查询字段必须建索引，复合索引把等值条件放前面。",
+    "body": "新增索引前用 EXPLAIN 验证，避免给写多读少的表加多余索引。"
+  },
+  {
+    "file": "query-performance.md",
+    "name": "慢查询排查",
+    "description": "接口超过 500ms 先看慢查询日志，再看 N+1。",
+    "body": "常见问题是列表接口漏了 include 限制，或分页用 offset 太深。"
+  },
+  {
+    "file": "redis-cache.md",
+    "name": "缓存使用",
+    "description": "缓存 key 统一加业务前缀和租户 id，默认 TTL 十分钟。",
+    "body": "写操作后主动删缓存，不要依赖过期；缓存失败要能降级到数据库。"
+  },
+  {
+    "file": "background-jobs.md",
+    "name": "后台任务",
+    "description": "异步任务用 BullMQ，队列名和 job 名都要有常量。",
+    "body": "任务必须幂等，失败重试三次后进死信队列，并触发告警。"
+  },
+  {
+    "file": "api-style-guide.md",
+    "name": "API 设计规范",
+    "description": "REST 风格，资源名用复数，动作型接口放 /actions 下。",
+    "body": "请求和响应字段用 camelCase，ID 用字符串，时间统一 ISO 8601。"
+  },
+  {
+    "file": "api-error-format.md",
+    "name": "错误响应格式",
+    "description": "错误统一返回 { error: { code, message, details } }，code 稳定可枚举。",
+    "body": "4xx 不记 error 日志，5xx 必须带 requestId；前端按 code 做提示，不解析 message。"
+  },
+  {
+    "file": "api-versioning.md",
+    "name": "API 版本",
+    "description": "版本放在 URL 前缀 /v1，破坏性变更才升版本。",
+    "body": "新增可选字段不算破坏性变更；旧版本至少维护六个月。"
+  },
+  {
+    "file": "pagination.md",
+    "name": "分页约定",
+    "description": "列表接口用 cursor 分页，默认 20 条，最大 100 条。",
+    "body": "cursor 是 base64 编码的排序键，不允许客户端传 offset。"
+  },
+  {
+    "file": "openapi-spec.md",
+    "name": "OpenAPI 文档",
+    "description": "接口文档由 Fastify schema 生成，合并前检查 diff。",
+    "body": "文档地址 /docs，生产环境只对内部开放；schema 也是运行时校验来源。"
+  },
+  {
+    "file": "auth-overview.md",
+    "name": "认证方案",
+    "description": "浏览器用 HttpOnly cookie，服务间调用用短期 JWT。",
+    "body": "认证逻辑集中在 apps/api/src/auth，业务路由通过 preHandler 挂权限检查。"
+  },
+  {
+    "file": "jwt-tokens.md",
+    "name": "JWT 细节",
+    "description": "access token 15 分钟过期，refresh token 7 天并轮换。",
+    "body": "签名算法固定 RS256，公钥从配置读取；不要在 token 里放敏感信息。"
+  },
+  {
+    "file": "session-cookies.md",
+    "name": "会话 Cookie",
+    "description": "Cookie 设置 SameSite=Lax、Secure 和 HttpOnly，本地开发除外。",
+    "body": "跨子域共享会话时 domain 设为 .kestrel.dev，登出要同时清客户端和服务端会话。"
+  },
+  {
+    "file": "rbac-permissions.md",
+    "name": "权限模型",
+    "description": "角色分 owner、admin、member 和 viewer，权限按资源动作定义。",
+    "body": "检查权限用 can(user, 'order:refund')，不要在路由里手写角色判断。"
+  },
+  {
+    "file": "oauth-login.md",
+    "name": "第三方登录",
+    "description": "支持 Google 和 GitHub 登录，回调地址按环境配置。",
+    "body": "第三方账号通过 email 关联已有用户，冲突时要求用户手动确认。"
+  },
+  {
+    "file": "password-policy.md",
+    "name": "密码策略",
+    "description": "最少 12 位，不强制特殊字符，禁止常见弱密码。",
+    "body": "密码用 argon2id 哈希，登录失败五次锁定十分钟。"
+  },
+  {
+    "file": "logging-conventions.md",
+    "name": "日志规范",
+    "description": "结构化日志，字段名统一，禁止拼接字符串。",
+    "body": "每条日志带 requestId、tenantId 和 userId；不要记录密码、token 和完整请求体。"
+  },
+  {
+    "file": "pino-setup.md",
+    "name": "Pino 配置",
+    "description": "API 用 Pino，本地 pretty 输出，生产输出 JSON。",
+    "body": "redact 列表覆盖 authorization、cookie 和 password 字段。"
+  },
+  {
+    "file": "log-levels.md",
+    "name": "日志级别",
+    "description": "生产默认 info，排查问题时临时调到 debug，事后改回。",
+    "body": "error 只用于需要人处理的情况，预期内的业务失败用 warn。"
+  },
+  {
+    "file": "error-tracking.md",
+    "name": "错误上报",
+    "description": "前端和后端都接 Sentry，source map 在构建时上传。",
+    "body": "上报前过滤 PII，同一错误按 fingerprint 聚合，避免告警风暴。"
+  },
+  {
+    "file": "metrics-dashboard.md",
+    "name": "监控指标",
+    "description": "核心看请求量、P95 延迟、错误率和队列积压。",
+    "body": "面板在 Grafana 的 Kestrel Overview，告警阈值改动要走 PR。"
+  },
+  {
+    "file": "tracing.md",
+    "name": "链路追踪",
+    "description": "服务间调用用 OpenTelemetry 透传 traceparent。",
+    "body": "采样率生产 10%，排查时可以临时提高；trace 里不要带业务敏感字段。"
+  },
+  {
+    "file": "i18n-setup.md",
+    "name": "国际化配置",
+    "description": "前端用 i18next，默认中文，英文作为第二语言。",
+    "body": "翻译文件按页面拆分，key 用点号分层；禁止在组件里写死中文。"
+  },
+  {
+    "file": "translation-workflow.md",
+    "name": "翻译流程",
+    "description": "文案先写中文，合并前导出给翻译平台，回填后跑校验。",
+    "body": "缺失 key 在开发环境直接显示 key 名，生产回退到中文。"
+  },
+  {
+    "file": "date-timezone.md",
+    "name": "时区与日期",
+    "description": "数据库存 UTC，展示按用户时区转换，默认 Asia/Shanghai。",
+    "body": "日期计算用 date-fns-tz，不要用原生 Date 做时区偏移。"
+  },
+  {
+    "file": "currency-format.md",
+    "name": "货币格式",
+    "description": "金额用整数分存储，展示用 Intl.NumberFormat。",
+    "body": "汇率换算只在展示层做，订单里保存下单时的币种和金额。"
+  },
+  {
+    "file": "vscode-settings.md",
+    "name": "编辑器设置",
+    "description": "仓库自带 .vscode/settings.json，保存时自动格式化。",
+    "body": "推荐插件写在 extensions.json，不要提交个人主题和字体设置。"
+  },
+  {
+    "file": "eslint-prettier.md",
+    "name": "代码风格",
+    "description": "ESLint 管逻辑规则，Prettier 管格式，两者不要互相覆盖。",
+    "body": "提交前由 lint-staged 自动修复；规则调整要全仓跑一遍再合并。"
+  },
+  {
+    "file": "editorconfig.md",
+    "name": "EditorConfig",
+    "description": "统一缩进 2 空格、LF 换行、文件末尾留空行。",
+    "body": "Windows 上注意 git 的 autocrlf 设置，避免整文件换行变化。"
+  },
+  {
+    "file": "debug-config.md",
+    "name": "调试配置",
+    "description": "VS Code 的 launch.json 已配好 API 和前端调试。",
+    "body": "调试 API 时用 tsx watch，断点直接打在 TS 源码上。"
+  },
+  {
+    "file": "user-profile.md",
+    "name": "用户信息",
+    "description": "用户是 Lin，后端出身，现在负责整个平台的架构和发布。",
+    "body": "沟通用中文，代码和提交信息用英文；称呼直接用名字即可。"
+  },
+  {
+    "file": "communication-style.md",
+    "name": "沟通偏好",
+    "description": "喜欢先给结论再给细节，不喜欢客套和过度解释。",
+    "body": "遇到不确定的问题直接说不确定，并给出下一步验证方案。"
+  },
+  {
+    "file": "working-hours.md",
+    "name": "工作习惯",
+    "description": "通常上午写代码，下午开会和处理 review，晚上不处理非紧急消息。",
+    "body": "紧急程度按 P0/P1 判断，P0 可以直接打电话。"
+  },
+  {
+    "file": "current-task.md",
+    "name": "当前任务",
+    "description": "这周在做结算模块重构，目标是拆掉对旧账单表的依赖。",
+    "body": "已完成数据双写，接下来补对账任务和回滚开关；相关讨论在 issue #482。"
+  },
+  {
+    "file": "code-review-preference.md",
+    "name": "评审偏好",
+    "description": "Review 时希望指出具体行和原因，不接受只说“这里不太好”。",
+    "body": "小改动可以直接改，大改动先讨论方案；不要在没有上下文时大规模重构。"
+  },
+  {
+    "file": "naming-conventions.md",
+    "name": "命名约定",
+    "description": "变量和函数用 camelCase，类型用 PascalCase，常量用 UPPER_SNAKE。",
+    "body": "布尔值以 is/has/can 开头，事件回调以 on 开头，避免缩写除非是行业通用词。"
+  },
+  {
+    "file": "folder-naming.md",
+    "name": "目录命名",
+    "description": "目录一律 kebab-case，组件目录和组件名保持一致。",
+    "body": "index.ts 只做导出，具体实现放同名文件，方便跳转。"
+  },
+  {
+    "file": "error-handling.md",
+    "name": "错误处理",
+    "description": "业务错误用自定义 AppError，未知错误交给全局处理器。",
+    "body": "不要吞异常；catch 后要么处理，要么加上下文再抛出。"
+  },
+  {
+    "file": "config-loading.md",
+    "name": "配置加载",
+    "description": "配置按默认值、文件、环境变量的顺序覆盖。",
+    "body": "启动时一次性加载并校验，运行中不重新读取文件。"
+  },
+  {
+    "file": "secrets-management.md",
+    "name": "密钥管理",
+    "description": "密钥放 GitHub Environments 和云厂商密钥服务，绝不进仓库。",
+    "body": "本地用 .env.local，已被 gitignore；怀疑泄露立即轮换并排查日志。"
+  },
+  {
+    "file": "feature-requirements.md",
+    "name": "需求记录",
+    "description": "Q4 重点是批量导入和结算对账，暂缓自定义报表。",
+    "body": "需求评审结论记在 Notion，代码里只保留链接，不复制大段需求文档。"
+  },
+  {
+    "file": "third-party-services.md",
+    "name": "外部服务",
+    "description": "目前依赖 Stripe、SendGrid、S3 和 Sentry，接入信息见内部 wiki。",
+    "body": "新增外部服务要评估合规和降级方案，并在架构图里补上。"
+  },
+  {
+    "file": "payment-integration.md",
+    "name": "支付集成",
+    "description": "支付走 Stripe，webhook 是唯一可信的支付状态来源。",
+    "body": "前端跳转结果只用于展示，最终状态以 webhook 为准；重复事件按 event id 去重。"
+  },
+  {
+    "file": "email-service.md",
+    "name": "邮件服务",
+    "description": "事务邮件用 SendGrid，模板放 packages/emails。",
+    "body": "本地开发默认不真发邮件，用 Mailpit 收件；发信失败进重试队列。"
+  },
+  {
+    "file": "file-uploads.md",
+    "name": "文件上传",
+    "description": "上传走预签名 URL 直传 S3，API 只负责签发和登记。",
+    "body": "限制单文件 20MB，类型白名单校验在签发时做；下载用短期签名链接。"
+  },
+  {
+    "file": "search-service.md",
+    "name": "搜索实现",
+    "description": "订单搜索先用 Postgres 全文索引，数据量上来再考虑 Meilisearch。",
+    "body": "搜索条件要带租户过滤，排序默认按创建时间倒序。"
+  },
+  {
+    "file": "rate-limiting.md",
+    "name": "限流",
+    "description": "公开接口按 IP 限流，登录接口额外按账号限流。",
+    "body": "限流用 Redis 滑动窗口，超限返回 429 并带 Retry-After。"
+  },
+  {
+    "file": "webhooks.md",
+    "name": "Webhook 处理",
+    "description": "对外 webhook 至少重试三次，签名用 HMAC-SHA256。",
+    "body": "接收方返回 2xx 才算成功；事件按 id 幂等，处理失败进死信队列。"
+  },
+  {
+    "file": "cron-jobs.md",
+    "name": "定时任务",
+    "description": "定时任务用 Kubernetes CronJob，时间统一写 UTC。",
+    "body": "任务要加锁避免多副本重复执行，执行结果打点上报。"
+  },
+  {
+    "file": "performance-budget.md",
+    "name": "性能预算",
+    "description": "首屏 JS 不超过 200KB，LCP 目标 2.5 秒以内。",
+    "body": "CI 里用 Lighthouse CI 检查，超预算需要说明原因并记录豁免。"
+  },
+  {
+    "file": "browser-support.md",
+    "name": "浏览器兼容",
+    "description": "支持最近两个版本的 Chrome、Edge、Safari 和 Firefox。",
+    "body": "不支持 IE；新 API 使用前查 caniuse，必要时加 polyfill。"
+  },
+  {
+    "file": "mobile-responsive.md",
+    "name": "响应式约定",
+    "description": "断点用 640、768、1024 和 1280，优先移动端布局。",
+    "body": "表格在窄屏改为卡片列表，不要横向滚动整个页面。"
+  },
+  {
+    "file": "accessibility.md",
+    "name": "可访问性",
+    "description": "交互元素要有可见焦点和 aria 标签，颜色对比度至少 4.5:1。",
+    "body": "新组件合并前跑 axe 检查，键盘能完成主要流程。"
+  },
+  {
+    "file": "security-checklist.md",
+    "name": "安全检查",
+    "description": "上线前确认依赖扫描、权限校验和输入校验三项。",
+    "body": "高危漏洞必须当版修复；安全相关改动需要第二个人 review。"
+  },
+  {
+    "file": "dependency-updates.md",
+    "name": "依赖更新",
+    "description": "Renovate 每周一提 PR，minor 和 patch 自动合并。",
+    "body": "major 升级人工处理，先看 changelog 和 breaking changes。"
+  },
+  {
+    "file": "license-policy.md",
+    "name": "开源许可",
+    "description": "只允许 MIT、Apache-2.0 和 BSD 类许可，GPL 需要法务确认。",
+    "body": "新增依赖时 CI 会跑 license-checker，不通过直接失败。"
+  },
+  {
+    "file": "onboarding-notes.md",
+    "name": "新人上手",
+    "description": "新人第一周按这份清单配环境、读代码、提一个小 PR。",
+    "body": "环境问题优先问导师，不要自己折腾超过半天；文档缺失直接补。"
+  },
+  {
+    "file": "glossary.md",
+    "name": "术语表",
+    "description": "订单状态、租户、SKU 这些词在项目和代码里的含义。",
+    "body": "避免在代码里造新词，新增术语先更新这里再使用。"
+  },
+  {
+    "file": "faq.md",
+    "name": "常见问题",
+    "description": "本地起不来、迁移冲突、CI 卡住等高频问题的处理入口。",
+    "body": "答案尽量给命令和判断依据，过时的条目及时删除。"
+  },
+  {
+    "file": "todo-ideas.md",
+    "name": "待办与想法",
+    "description": "零散想法先记这里，评审后再决定是否进 backlog。",
+    "body": "每条写清楚背景和预期收益，超过两周没动的直接归档。"
+  }
+]

@@ -1,0 +1,60 @@
+[
+  { "prompt": "这个项目主要给谁用，有哪些核心模块？", "expect": ["project-overview.md"] },
+  {
+    "prompt": "Where do apps and packages fit, and can they depend backwards?",
+    "expect": ["repo-structure.md"]
+  },
+  {
+    "prompt": "第一次拉代码，本地依赖容器和数据库怎么起？",
+    "expect": ["local-dev-setup.md", "docker-compose-dev.md"]
+  },
+  { "prompt": "新增环境变量还要同步改哪些文件？", "expect": ["env-vars.md"] },
+  { "prompt": "Can I skip the pre-commit hook with --no-verify?", "expect": ["git-hooks.md"] },
+  { "prompt": "功能分支怎么跟上 main，最后怎么合进去？", "expect": ["rebase-vs-merge.md"] },
+  { "prompt": "What format should commit messages follow?", "expect": ["commit-convention.md"] },
+  { "prompt": "这周 CI 突然变慢，缓存好像没命中，先查什么？", "expect": ["ci-cache.md"] },
+  { "prompt": "一个 PR 要过哪些自动化检查才能合并？", "expect": ["github-actions-ci.md"] },
+  { "prompt": "版本多久发一次，release 分支哪天切？", "expect": ["release-process.md"] },
+  { "prompt": "线上 P0 修完要合回哪个分支？", "expect": ["hotfix-guide.md"] },
+  {
+    "prompt": "生产发布后要盯多久，出问题先回滚什么？",
+    "expect": ["production-deploy.md", "rollback-runbook.md"]
+  },
+  { "prompt": "新功能上线默认开还是关，灰度怎么放？", "expect": ["feature-flags.md"] },
+  { "prompt": "测试文件跟源码放一起吗，怎么只跑一个文件？", "expect": ["vitest-config.md"] },
+  { "prompt": "Do E2E tests need the app running first?", "expect": ["playwright-e2e.md"] },
+  { "prompt": "改 schema 的流程是什么，生产能直接 push 吗？", "expect": ["migration-workflow.md"] },
+  { "prompt": "订单表的主键和时间字段用什么类型？", "expect": ["database-schema.md"] },
+  { "prompt": "接口突然变慢，先看哪里？", "expect": ["query-performance.md"] },
+  { "prompt": "我把 Redis 缓存清了会怎样？", "expect": ["redis-cache.md"] },
+  { "prompt": "What's the default page size for list APIs?", "expect": ["pagination.md"] },
+  { "prompt": "错误响应长什么样，前端按 message 提示吗？", "expect": ["api-error-format.md"] },
+  { "prompt": "登录 token 多久过期，refresh 怎么轮换？", "expect": ["jwt-tokens.md"] },
+  { "prompt": "怎么判断某个用户有没有退款权限？", "expect": ["rbac-permissions.md"] },
+  {
+    "prompt": "日志里不能记录哪些内容，redact 覆盖什么？",
+    "expect": ["logging-conventions.md", "pino-setup.md"]
+  },
+  {
+    "prompt": "金额和时间在数据库怎么存，前端怎么格式化？",
+    "expect": ["currency-format.md", "date-timezone.md"]
+  },
+  { "prompt": "发版前安全方面必须核对哪些点？", "expect": ["security-checklist.md"] },
+  { "prompt": "支付状态以前端跳转结果为准吗？", "expect": ["payment-integration.md"] },
+  { "prompt": "Who am I and what do I work on?", "expect": ["user-profile.md"] },
+  { "prompt": "跟我沟通时先说结论还是先讲背景？", "expect": ["communication-style.md"] },
+  { "prompt": "What am I working on this week?", "expect": ["current-task.md"] },
+  {
+    "prompt": "Can you just say 'this part is bad' in review?",
+    "expect": ["code-review-preference.md"]
+  },
+  { "prompt": "新同事入职第一周按什么安排？", "expect": ["onboarding-notes.md"] },
+  { "prompt": "明天上海天气怎么样？", "expect": [] },
+  { "prompt": "17 乘 23 等于多少？", "expect": [] },
+  { "prompt": "讲个程序员笑话吧。", "expect": [] },
+  { "prompt": "番茄炒蛋怎么做？", "expect": [] },
+  { "prompt": "推荐几本适合通勤看的小说。", "expect": [] },
+  { "prompt": "写个正则表达式匹配邮箱地址。", "expect": [] },
+  { "prompt": "北京到东京的机票什么时候最便宜？", "expect": [] },
+  { "prompt": "解释一下递归是什么意思。", "expect": [] }
+]

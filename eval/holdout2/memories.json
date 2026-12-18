@@ -1,0 +1,602 @@
+[
+  {
+    "file": "platform-overview.md",
+    "name": "平台总览",
+    "description": "采集、编排、质量、服务四层的职责划分，新同学第一周先看这篇。",
+    "body": "控制面是 Python 服务 conductor 与 forge，数据面跑在 Hadoop YARN 和 K8s 上，TypeScript 只负责控制台。对外入口统一走网关，不直接暴露内部服务。"
+  },
+  {
+    "file": "dag-model.md",
+    "name": "DAG 与任务模型",
+    "description": "一条 pipeline 由 YAML 声明的 DAG 描述，节点是最小调度单元。",
+    "body": "节点分 spark、sql、python、sensor 四类，边只表达依赖，不传数据。DAG 不允许动态生成节点，分支用条件算子表达。"
+  },
+  {
+    "file": "execution-engine.md",
+    "name": "执行引擎分工",
+    "description": "重活交 Spark on YARN，轻量转换留在 worker 里的 DuckDB。",
+    "body": "单分区小于 2GB 的任务默认走 DuckDB，避免小作业占用 YARN 队列。引擎选择在 pipeline.yaml 的 engine 字段里显式写出，不靠自动推断。"
+  },
+  {
+    "file": "connector-layer.md",
+    "name": "连接器层",
+    "description": "所有外部系统读写都经过 connector 插件，不在业务 SQL 里直连。",
+    "body": "连接器实现统一的 Reader/Writer 接口，凭证由 gate 服务注入。新增数据源先写连接器，再写 pipeline。"
+  },
+  {
+    "file": "metadata-store.md",
+    "name": "元数据存储",
+    "description": "PostgreSQL 15 存 DAG、运行实例、数据集与血缘，是平台的唯一事实来源。",
+    "body": "表结构变更走 Alembic 迁移，禁止手工改线上库。查询元数据优先用 API，不直接连库做报表。"
+  },
+  {
+    "file": "lineage-design.md",
+    "name": "血缘采集",
+    "description": "血缘来自运行期解析和 OpenLineage 事件两条路，列级血缘只覆盖 SQL 节点。",
+    "body": "Spark 作业通过 listener 上报，Python 节点靠埋点。血缘延迟到任务结束后几分钟可见，不要拿它做实时阻塞判断。"
+  },
+  {
+    "file": "incremental-sync.md",
+    "name": "增量同步策略",
+    "description": "业务库同步以 CDC 为主、时间戳拉取兜底，水位线存在元数据库。",
+    "body": "MySQL 走 Binlog，Oracle 用 LogMiner，没有更新时间字段的表才用全量对比。水位线只前进不后退，回补要新建实例。"
+  },
+  {
+    "file": "backfill.md",
+    "name": "历史回填",
+    "description": "回填通过 backfill 接口按日期区间生成实例，有独立的并发上限。",
+    "body": "回填实例标记为 backfill，告警降级为通知。跨月大回填要提前在群里报备，避免挤占生产队列。"
+  },
+  {
+    "file": "data-contract.md",
+    "name": "数据契约",
+    "description": "上游表的结构和新鲜度承诺写在契约里，下游据此声明依赖。",
+    "body": "契约变更需要双方 owner 确认，破坏性变更走大版本。质量规则从契约自动生成一部分，减少手写。"
+  },
+  {
+    "file": "python-sdk.md",
+    "name": "Python SDK 用法",
+    "description": "写自定义算子时用 tideflow.sdk，本地可以用 mock 上下文调试。",
+    "body": "SDK 版本跟平台版本同步发布，requirements 里锁死小版本。不要绕过 SDK 直接调内部 HTTP 接口。"
+  },
+  {
+    "file": "console-frontend.md",
+    "name": "控制台前端结构",
+    "description": "TypeScript 控制台按领域分模块，DAG 画布和运维页是两套路由。",
+    "body": "状态管理用 TanStack Query，不引入 Redux，组件库是公司内部的 aurora-ui。前端只调 BFF 聚合层，不跨服务拼接口。"
+  },
+  {
+    "file": "scheduler-cron.md",
+    "name": "调度时间配置",
+    "description": "定时用标准五段 cron，时区固定 Asia/Shanghai，不支持秒级。",
+    "body": "业务日期由调度时间减偏移算出，偏移在 DAG 级配置。跨时区团队的表要显式写 timezone 字段。"
+  },
+  {
+    "file": "dependency-rules.md",
+    "name": "依赖与触发",
+    "description": "节点间依赖写在 DAG 内部，跨 DAG 依赖用 dataset 触发而不是硬编码时间。",
+    "body": "上游产出数据集后发布事件，下游 sensor 消费。禁止用 sleep 或固定延迟代替依赖。"
+  },
+  {
+    "file": "sla-timeout.md",
+    "name": "SLA 与超时",
+    "description": "每个 DAG 要声明 sla 和单节点 timeout，超时先告警再终止。",
+    "body": "SLA 按业务承诺填，缺省 06:00 前完成，超时阈值留给长尾任务 20% 余量。SLA 违约会计入周报。"
+  },
+  {
+    "file": "retry-policy.md",
+    "name": "重试策略",
+    "description": "默认重试两次、间隔 5 分钟指数退避，网络类错误才自动重试。",
+    "body": "数据错误和代码异常不重试，直接失败等人处理。重试次数在 DAG 里可覆盖，但不建议超过三次。"
+  },
+  {
+    "file": "concurrency-pools.md",
+    "name": "并发池与队列",
+    "description": "资源按池划分，etl、adhoc、backfill 三个池互相隔离。",
+    "body": "生产任务只进 etl 池，临时分析走 adhoc 池，配额小且可被抢占。池容量按 YARN 队列和 K8s ResourceQuota 双层控制。"
+  },
+  {
+    "file": "catchup.md",
+    "name": "补跑与 catchup",
+    "description": "新建或修改调度周期时默认不自动补历史，需要显式开 catchup。",
+    "body": "开启后会按新周期生成过去 30 天的实例，超过范围要用手动回填。改 cron 前先确认是否希望补跑。"
+  },
+  {
+    "file": "scheduler-ha.md",
+    "name": "调度器高可用",
+    "description": "conductor 两副本主备，靠 PostgreSQL advisory lock 选主，不做分布式一致性协议。",
+    "body": "备节点只接管定时扫描，不重复派发任务。切主通常 30 秒内完成，期间新实例延迟触发。"
+  },
+  {
+    "file": "manual-trigger.md",
+    "name": "手动触发",
+    "description": "运维页可以对单个节点或整条 DAG 手动触发，参数会记录在实例上。",
+    "body": "手动实例默认不向下游传播成功状态，除非勾选“视为正常产出”。生产手动操作需要 operator 角色。"
+  },
+  {
+    "file": "dag-versioning.md",
+    "name": "DAG 版本与发布",
+    "description": "DAG 定义随代码进 Git，每次发布生成不可变版本号，运行中的实例锁定旧版本。",
+    "body": "回滚只影响之后的调度，不回改已跑实例。版本对比在控制台的 diff 页看。"
+  },
+  {
+    "file": "dq-framework.md",
+    "name": "质量规则框架",
+    "description": "规则分完整性、唯一性、有效性、及时性四类，用声明式 YAML 挂在数据集上。",
+    "body": "规则由 lens 服务执行，结果写质量结果表。自定义规则用 Python 表达式，复杂逻辑才写插件。"
+  },
+  {
+    "file": "dq-severity.md",
+    "name": "质量告警级别",
+    "description": "规则分 warn 和 block 两级，block 会阻断下游调度并通知 owner。",
+    "body": "新规则先跑一周 warn 观察误报，再升级为 block。涉及资金和报表的表直接 block。"
+  },
+  {
+    "file": "dq-thresholds.md",
+    "name": "阈值设定",
+    "description": "阈值优先用近 30 天分位数算基线，固定值只用于有明确业务口径的校验。",
+    "body": "行数波动默认 ±30%，大促期间临时放宽要留记录。阈值不要拍脑袋，改之前先看历史分布。"
+  },
+  {
+    "file": "dq-alert-routing.md",
+    "name": "质量告警路由",
+    "description": "告警按数据集 owner 路由到企业微信和值班手机，block 级同时开工单。",
+    "body": "owner 缺失时落到域负责人，不允许无人认领。重复告警 30 分钟内合并。"
+  },
+  {
+    "file": "schema-drift.md",
+    "name": "Schema 漂移检测",
+    "description": "每次写入前对比实际 schema 与登记 schema，多列少列都告警。",
+    "body": "新增可空列自动放行并更新登记，类型变化和删列必须人工确认。上游改结构前要发通知。"
+  },
+  {
+    "file": "null-rules.md",
+    "name": "空值校验约定",
+    "description": "主键和分区字段不允许空，指标字段空值率超过 1% 触发 warn。",
+    "body": "空串和 NULL 在规则里视为同类，先清洗再校验。维度表允许缓慢变化，不套用事实表的空值规则。"
+  },
+  {
+    "file": "uniqueness-check.md",
+    "name": "主键唯一性",
+    "description": "唯一性校验在 DWD 层强制执行，重复即 block，不自动去重。",
+    "body": "去重口径由业务决定，平台只负责发现。重复问题多数来自上游重复推送或回补重叠。"
+  },
+  {
+    "file": "rowcount-anomaly.md",
+    "name": "行数异常检测",
+    "description": "行数环比和同比同时偏离基线才报异常，避免节假日误报。",
+    "body": "新表前 14 天只观察不告警，基线稳定后再启用。断链导致行数为 0 属于最高优先级。"
+  },
+  {
+    "file": "dq-sampling.md",
+    "name": "采样校验",
+    "description": "超大表默认抽样 5% 跑规则，主键类规则仍全量扫描。",
+    "body": "抽样用确定性哈希，保证同一分区结果可复现。需要精确结果时在规则上标 full_scan。"
+  },
+  {
+    "file": "quarantine.md",
+    "name": "隔离区",
+    "description": "校验不通过的行写入 quarantine 表，保留 7 天供排查。",
+    "body": "隔离表按数据集分目录，字段附失败规则 ID。修复后从隔离区重放，不重跑整批。"
+  },
+  {
+    "file": "warehouse-layers.md",
+    "name": "数仓分层",
+    "description": "ODS 原样落地、DWD 明细清洗、DWS 轻度汇总、ADS 面向应用，跨层引用只允许相邻层。",
+    "body": "ADS 表由各业务域自己维护，平台只管调度。禁止从 ODS 直接出报表。"
+  },
+  {
+    "file": "storage-layout.md",
+    "name": "存储目录规范",
+    "description": "HDFS 路径按 域/层/表/分区 四级组织，库名和目录名保持一致。",
+    "body": "落盘路径由平台分配，pipeline 里不写死绝对路径。临时目录统一在 /tmp/tideflow 下按实例隔离。"
+  },
+  {
+    "file": "partition-strategy.md",
+    "name": "分区策略",
+    "description": "事实表按天分区，超大表再按业务维度二级分区，分区字段必须出现在过滤条件里。",
+    "body": "单分区建议 500MB 到 5GB，过小要合并。分区数上限 5000，超了查元数据会明显变慢。"
+  },
+  {
+    "file": "file-format.md",
+    "name": "文件格式",
+    "description": "数仓内部统一 Parquet + ZSTD，交换文件才用 CSV。",
+    "body": "小文件问题优先靠写入前重分区解决，不靠事后合并。ORC 只在历史 Hive 表里保留，新表不再使用。"
+  },
+  {
+    "file": "compaction.md",
+    "name": "小文件合并",
+    "description": "每日凌晨对小于 128MB 的文件做合并，合并任务走独立低优先级队列。",
+    "body": "合并只改物理布局，不改分区逻辑，对下游透明。合并期间该分区短暂不可写。"
+  },
+  {
+    "file": "retention.md",
+    "name": "数据生命周期",
+    "description": "ODS 保留 180 天，DWD 永久，临时表和 quarantine 保留 7 天。",
+    "body": "清理任务每周日跑，删除前先生成待删清单给 owner 确认。合规要求的数据单独走归档流程。"
+  },
+  {
+    "file": "object-storage.md",
+    "name": "MinIO 落地区",
+    "description": "外部文件先落 MinIO 的 landing 桶，再由采集任务搬进 HDFS。",
+    "body": "桶按来源系统划分，生命周期规则 30 天清理。大文件上传用分片，不要经过控制台。"
+  },
+  {
+    "file": "clickhouse.md",
+    "name": "ClickHouse 用途",
+    "description": "ClickHouse 只服务看板和即席查询，不作为数仓主存储。",
+    "body": "明细宽表按天分区、TTL 90 天，副本数 2。写入通过批量导入，禁止高频小批 insert。"
+  },
+  {
+    "file": "metadata-backup.md",
+    "name": "元数据库备份",
+    "description": "PostgreSQL 每日全量加 WAL 归档，恢复到任意时间点，演练每季度一次。",
+    "body": "备份保留 30 天，异地保留一份。恢复演练记录在 runbook 里。"
+  },
+  {
+    "file": "deploy-topology.md",
+    "name": "部署拓扑",
+    "description": "控制面跑在 K8s，数据面在 Hadoop 集群，两套环境通过网关和 Hive Metastore 打通。",
+    "body": "控制面不存业务数据，挂了不影响已提交的 Spark 作业。新增节点按机房分区打标签。"
+  },
+  {
+    "file": "k8s-layout.md",
+    "name": "K8s 资源布局",
+    "description": "命名空间按环境分 tf-dev、tf-staging、tf-prod，生产单独一个集群。",
+    "body": "每个服务设 requests/limits，CPU 超卖比例不超过 1.5。生产禁止 kubectl 直接改 Deployment。"
+  },
+  {
+    "file": "environments.md",
+    "name": "环境划分",
+    "description": "dev 单人单套、staging 共享、prod 只接受流水线发布。",
+    "body": "staging 数据是 prod 的脱敏子集，每周刷新一次。测试账号只能在 dev 和 staging 用。"
+  },
+  {
+    "file": "release-process.md",
+    "name": "发布流程",
+    "description": "合并到 release 分支触发构建，制品经 staging 验证后由值班人点发布。",
+    "body": "发布窗口工作日 10:00-16:00，周五不发非紧急变更。每次发布附变更说明和回滚点。"
+  },
+  {
+    "file": "rollback.md",
+    "name": "回滚步骤",
+    "description": "回滚用上一版镜像和对应 Helm values，数据库迁移只做向前兼容。",
+    "body": "先回滚服务再回滚 DAG 定义，顺序不能反。回滚后 15 分钟内观察错误率和调度延迟。"
+  },
+  {
+    "file": "offline-install.md",
+    "name": "内网离线安装",
+    "description": "生产环境无外网，所有依赖提前同步到私有源，安装包随版本归档。",
+    "body": "Python 包走 devpi，npm 走 Nexus，镜像走 Harbor。新增依赖要提前一周申请同步。"
+  },
+  {
+    "file": "image-registry.md",
+    "name": "镜像仓库",
+    "description": "镜像统一推 Harbor 的 tideflow 项目，tag 用 git sha 加语义版本双标签。",
+    "body": "latest 只用于开发，生产按 digest 拉取。基础镜像每季度重建一次打安全补丁。"
+  },
+  {
+    "file": "resource-quota.md",
+    "name": "资源配额",
+    "description": "每个业务域有 CPU、内存和 YARN 队列配额，超额的任务排队而不是失败。",
+    "body": "配额按季度评审，临时扩容走工单。大促前统一申请临时配额。"
+  },
+  {
+    "file": "upgrade-notes.md",
+    "name": "版本升级注意",
+    "description": "平台每两个月一个功能版本，升级前要跑兼容性检查脚本。",
+    "body": "跨大版本升级需要停调度，先升元数据库再升服务。升级窗口通常安排在周末凌晨。"
+  },
+  {
+    "file": "metrics-stack.md",
+    "name": "监控栈",
+    "description": "Prometheus 抓指标、Grafana 看板、Loki 收日志、Alertmanager 发告警。",
+    "body": "指标统一带 service、env、dag_id 标签，禁止高基数标签。看板模板在仓库 grafana/ 目录。"
+  },
+  {
+    "file": "key-metrics.md",
+    "name": "核心指标",
+    "description": "关注调度延迟、任务成功率、队列等待时长和数据新鲜度四个指标。",
+    "body": "成功率按小时窗口算，低于 95% 触发值班。新鲜度按数据集计算，比 SLA 提前 30 分钟预警。"
+  },
+  {
+    "file": "alert-rules.md",
+    "name": "告警规则维护",
+    "description": "告警规则用 PromQL 写在版本库里，经 CI 校验后自动加载。",
+    "body": "新增规则必须写 runbook 链接和处置建议。阈值调整要附上最近一周的曲线截图。"
+  },
+  {
+    "file": "logging-standard.md",
+    "name": "日志规范",
+    "description": "应用日志输出 JSON 到 stdout，由采集器统一收集，禁止写本地文件。",
+    "body": "必带 trace_id、instance_id、dag_id 字段。日志级别默认 INFO，调试信息用 DEBUG 且发布前清理。"
+  },
+  {
+    "file": "trace-id.md",
+    "name": "链路追踪",
+    "description": "一次调度从 API 到 worker 共用 trace_id，跨进程通过消息头传递。",
+    "body": "排查问题先拿 trace_id 去 Loki 过滤。前端请求头也带同一个 ID，方便端到端串起来。"
+  },
+  {
+    "file": "oncall-dashboard.md",
+    "name": "值班看板",
+    "description": "值班首屏是失败任务、延迟 DAG 和告警三块，按严重度排序。",
+    "body": "交班前把未闭环问题写进交接记录。看板只读，处置入口跳到运维页。"
+  },
+  {
+    "file": "incident-playbook.md",
+    "name": "故障处理手册",
+    "description": "常见故障按“调度不触发、任务大面积失败、元数据库不可用”分场景写步骤。",
+    "body": "每步都写清判断依据和止血动作，先恢复再定位。演练每半年一次。"
+  },
+  {
+    "file": "job-latency.md",
+    "name": "任务变慢排查",
+    "description": "先看输入数据量和分区数，再看资源等待，最后怀疑代码。",
+    "body": "八成变慢来自上游数据倾斜或小文件过多。排查记录附在实例备注里。"
+  },
+  {
+    "file": "alert-noise.md",
+    "name": "告警降噪",
+    "description": "同类告警按 dag_id 聚合，五分钟内重复只发一次，恢复时发汇总。",
+    "body": "维护期提前打静默标签，静默到期自动恢复。每月复盘误报最多的前三条规则。"
+  },
+  {
+    "file": "rbac-model.md",
+    "name": "RBAC 模型",
+    "description": "角色分 viewer、operator、developer、admin，权限按域授予而不是按人。",
+    "body": "developer 能改本域 DAG，不能碰生产配置，admin 操作走双人复核。权限变更每月清理一次。"
+  },
+  {
+    "file": "tenant-isolation.md",
+    "name": "多租户隔离",
+    "description": "业务域即租户，元数据、配额和告警互相隔离，跨域引用要申请。",
+    "body": "租户 ID 写进所有资源标签。跨域读数据需要数据 owner 审批。"
+  },
+  {
+    "file": "data-masking.md",
+    "name": "字段脱敏",
+    "description": "手机号、身份证、银行卡在查询层动态脱敏，原始值只对授权角色可见。",
+    "body": "脱敏规则配在数据集字段上，控制台和 SQL 网关都生效。导出文件默认脱敏。"
+  },
+  {
+    "file": "approval-flow.md",
+    "name": "生产变更审批",
+    "description": "改生产 DAG、扩配额、动权限都要走工单，至少一级审批。",
+    "body": "紧急变更可以先执行后补单，24 小时内补齐。审批记录和实例关联，便于审计。"
+  },
+  {
+    "file": "service-account.md",
+    "name": "服务账号",
+    "description": "每个 pipeline 用独立服务账号，权限最小化，禁止共用个人账号。",
+    "body": "账号凭证由 Vault 动态签发，有效期 24 小时。离职或转岗时按 owner 批量回收。"
+  },
+  {
+    "file": "data-classification.md",
+    "name": "数据分级",
+    "description": "数据分公开、内部、敏感、机密四级，级别决定存储加密和访问审批强度。",
+    "body": "新数据集登记时必须选级别，缺省按内部处理。机密级不允许导出到个人设备。"
+  },
+  {
+    "file": "access-audit.md",
+    "name": "访问审计",
+    "description": "所有查询和导出记录留痕 180 天，审计接口只对安全角色开放。",
+    "body": "审计日志单独存对象存储，防止被应用侧删除。季度抽查敏感表访问。"
+  },
+  {
+    "file": "config-structure.md",
+    "name": "配置文件结构",
+    "description": "平台配置分三层：集群级 conf/cluster.yaml、域级 conf/domains/、DAG 级 pipeline.yaml。",
+    "body": "越靠近业务的层优先级越高，但集群级的安全项不可覆盖。配置改动同样走 Git 评审。"
+  },
+  {
+    "file": "env-vars.md",
+    "name": "环境变量约定",
+    "description": "环境变量统一 TF_ 前缀，敏感项只放引用不放明文。",
+    "body": "本地开发用独立的 env 文件，不进仓库。CI 里的变量按环境保护，生产变量需审批读取。"
+  },
+  {
+    "file": "pipeline-yaml.md",
+    "name": "pipeline.yaml 字段",
+    "description": "必填只有 name、owner、schedule、nodes 四块，其余有默认值。",
+    "body": "nodes 里每个节点写 type、depends_on 和资源规格。字段说明在 schema 文件里有注释，编辑器可自动补全。"
+  },
+  {
+    "file": "config-precedence.md",
+    "name": "配置优先级",
+    "description": "运行时参数 > DAG 配置 > 域配置 > 集群默认，环境变量只用于部署参数。",
+    "body": "排查配置不生效时按这个顺序逐层看。控制台展示的是合并后的最终值。"
+  },
+  {
+    "file": "feature-flags.md",
+    "name": "功能开关",
+    "description": "新功能默认关闭，按域灰度，开关状态记录变更人。",
+    "body": "开关只用于过渡，上线两周后清理。禁止用开关长期分叉逻辑。"
+  },
+  {
+    "file": "connector-config.md",
+    "name": "连接配置模板",
+    "description": "常见数据源的连接模板放在 conf/connectors/，复制后改主机和库名即可。",
+    "body": "模板里不含凭证，凭证字段用 vault:// 路径。新模板要有连通性自检脚本。"
+  },
+  {
+    "file": "config-validation.md",
+    "name": "配置校验",
+    "description": "pipeline.yaml 提交前跑 tf validate，检查字段、依赖环和资源规格。",
+    "body": "CI 里同样跑一遍，校验不过不能合并。运行期再做一次轻量校验，防止绕过。"
+  },
+  {
+    "file": "ci-pipeline.md",
+    "name": "CI 流水线",
+    "description": "GitLab CI 分 lint、unit、build、integration 四段，主干合并才跑集成。",
+    "body": "单段超过 15 分钟要拆缓存或并行。失败通知发到合并请求，不发群。"
+  },
+  {
+    "file": "lint-format.md",
+    "name": "代码检查与格式化",
+    "description": "Python 用 ruff 加 mypy，TypeScript 用 eslint 加 prettier，规则在仓库根目录统一。",
+    "body": "提交前 pre-commit 自动跑，CI 只做兜底。格式问题不阻塞紧急修复，但当天要补。"
+  },
+  {
+    "file": "build-cache.md",
+    "name": "构建缓存",
+    "description": "依赖层和测试缓存按 lock 文件哈希命中，命中率低时先查锁文件是否频繁变。",
+    "body": "缓存不跨分支共享，避免脏读。镜像构建用 BuildKit 的层缓存。"
+  },
+  {
+    "file": "versioning.md",
+    "name": "版本号规范",
+    "description": "平台版本用语义化版本，DAG 定义单独打内容哈希，两者不混。",
+    "body": "热修复升补丁号，功能变更升次版本。版本号写在关于页和发布说明里。"
+  },
+  {
+    "file": "branch-strategy.md",
+    "name": "分支模型",
+    "description": "主干开发，短分支合并，release 分支只接收 cherry-pick。",
+    "body": "分支存活不超过五天，长期分支要说明原因。合并前必须 rebase 到最新主干。"
+  },
+  {
+    "file": "code-review.md",
+    "name": "代码评审",
+    "description": "至少一人 approve，涉及调度核心和权限的改动要两人。",
+    "body": "评审看逻辑和边界，不纠结格式。作者自己先跑一遍 CI 再请人看。"
+  },
+  {
+    "file": "test-strategy.md",
+    "name": "测试分层",
+    "description": "单元测试覆盖纯逻辑，集成测试覆盖连接器和调度，端到端只保留关键链路。",
+    "body": "越往下层越要多，端到端用例控制在 20 条内。新功能至少补一条集成用例。"
+  },
+  {
+    "file": "test-data.md",
+    "name": "测试数据",
+    "description": "测试数据放 tests/data，按场景命名，禁止从生产导数据。",
+    "body": "造数脚本可重复执行，跑完自动清理。敏感字段一律用假值。"
+  },
+  {
+    "file": "integration-env.md",
+    "name": "集成测试环境",
+    "description": "集成测试跑在 staging 的独立命名空间，用真实组件但隔离的库。",
+    "body": "每天凌晨重置一次，避免残留状态。测试提交的作业带 it- 前缀，便于清理。"
+  },
+  {
+    "file": "e2e-test.md",
+    "name": "端到端测试",
+    "description": "用 Playwright 覆盖建 DAG、发布、触发、看结果这条主链路。",
+    "body": "端到端失败先看截图和 trace，再判断是环境还是代码。不稳定用例超过三次失败就下架修。"
+  },
+  {
+    "file": "coverage.md",
+    "name": "覆盖率要求",
+    "description": "后端行覆盖不低于 75%，核心调度模块不低于 85%，前端不设硬指标。",
+    "body": "覆盖率下降要说明原因，不能靠排除文件凑数。新代码优先保证分支覆盖。"
+  },
+  {
+    "file": "mock-connector.md",
+    "name": "Mock 连接器",
+    "description": "外部系统不可用时用 mock 连接器返回固定数据集，接口和真实连接器一致。",
+    "body": "mock 只用于开发和单测，集成环境必须连真实组件。mock 数据要覆盖空表和异常两种边界。"
+  },
+  {
+    "file": "docs-structure.md",
+    "name": "文档目录",
+    "description": "docs/ 下分 architecture、runbook、api、adr 四类，按主题而不是按团队组织。",
+    "body": "每篇文档有 owner 和最后更新时间，过期文档标 deprecated。新人先读 architecture 里的总览。"
+  },
+  {
+    "file": "doc-style.md",
+    "name": "写作规范",
+    "description": "文档用中文、短句、先结论后细节，代码和命令放代码块。",
+    "body": "图和表优先于长段落，术语首次出现给英文原文。避免“可能、大概”这类模糊表述。"
+  },
+  {
+    "file": "changelog.md",
+    "name": "变更记录",
+    "description": "每次发布在 CHANGELOG 写面向使用者的变化，内部重构不写。",
+    "body": "分新增、变更、修复、废弃四节，破坏性变更放最前。条目带关联工单号。"
+  },
+  {
+    "file": "coding-preference.md",
+    "name": "编码偏好",
+    "description": "偏好小而清晰的函数，早返回代替多层嵌套，命名宁可长一点。",
+    "body": "注释解释为什么，不解释是什么。不引入新框架解决小问题，能删的代码优先删。"
+  },
+  {
+    "file": "commit-style.md",
+    "name": "提交信息",
+    "description": "提交用 conventional commits，type 英文、描述可以中文，一次提交一件事。",
+    "body": "标题不超过 50 字，正文写动机和影响面。禁止把格式化改动和逻辑改动混在一起。"
+  },
+  {
+    "file": "tooling-preference.md",
+    "name": "本地工具",
+    "description": "本地用 uv 管 Python 依赖、pnpm 管前端，编辑器 VS Code 加 ruff 和 eslint 插件。",
+    "body": "不用全局安装项目依赖，虚拟环境跟着仓库走。终端用 Windows Terminal 加 Git Bash。"
+  },
+  {
+    "file": "communication-preference.md",
+    "name": "沟通习惯",
+    "description": "问题描述带上环境、实例 ID 和已尝试的操作，比“任务失败了”有用得多。",
+    "body": "异步沟通优先，紧急事项才打电话。结论先行，细节放后面。"
+  },
+  {
+    "file": "current-scheduler-migration.md",
+    "name": "调度触发改造",
+    "description": "正在把时间触发逐步换成数据集事件触发，先在广告域试点。",
+    "body": "目标是减少空跑和固定延迟，预计下个版本全量。改造期间新旧两种触发方式并存。"
+  },
+  {
+    "file": "current-lineage-column.md",
+    "name": "列级血缘",
+    "description": "列级血缘目前只覆盖 SQL 节点，正在补 Spark 侧解析。",
+    "body": "难点在 UDF 和临时视图，先支持常见算子。上线前用十个核心表做准确性比对。"
+  },
+  {
+    "file": "current-clickhouse-upgrade.md",
+    "name": "ClickHouse 升级",
+    "description": "计划把 ClickHouse 从 23.3 升到 23.8，先在 staging 跑两周查询回归。",
+    "body": "关注 TTL 和物化视图的兼容性。升级需要停写窗口约 20 分钟。"
+  },
+  {
+    "file": "current-udf-deprecation.md",
+    "name": "旧 UDF 下线",
+    "description": "老的 Hive UDF 包准备下线，已迁移到 Spark 原生函数和少量 Python UDF。",
+    "body": "还剩三个域在用，逐个发通知。下线前保留一个版本的兼容层。"
+  },
+  {
+    "file": "current-finance-onboarding.md",
+    "name": "财务域接入",
+    "description": "财务域正在接入平台，第一批是总账和应收两张核心表。",
+    "body": "合规要求高，权限和脱敏方案先评审再开发。目标下季度初上线。"
+  },
+  {
+    "file": "platform-glossary.md",
+    "name": "Platform glossary",
+    "description": "Short definitions of the words we use daily, so nobody argues about terms in review.",
+    "body": "A pipeline is the versioned YAML, a DAG is its runtime graph, an instance is one scheduled run. Domain means business tenant, not DNS domain."
+  },
+  {
+    "file": "oncall-handoff.md",
+    "name": "On-call handoff notes",
+    "description": "What the outgoing on-call must write before handing over the pager.",
+    "body": "List open incidents, known noisy alerts and any change freeze in effect. Keep it under ten lines; details belong in the incident ticket."
+  },
+  {
+    "file": "sql-style.md",
+    "name": "SQL style rules",
+    "description": "House rules for SQL in reviews: lowercase keywords, explicit columns, no SELECT star in production pipelines.",
+    "body": "CTEs over nested subqueries, and always filter on the partition column. Comments in English for shared models."
+  },
+  {
+    "file": "hardware-inventory.md",
+    "name": "机房与机器",
+    "description": "生产机房两处，Hadoop 集群共 42 个数据节点，控制面 6 台虚拟机。",
+    "body": "机器采购周期长，扩容要提前一个季度提。旧机器退役前先做数据迁移演练。"
+  },
+  {
+    "file": "vendor-license.md",
+    "name": "Third-party license constraints",
+    "description": "No cloud SaaS dependencies are allowed; every new library needs a license check before it lands in the offline repo.",
+    "body": "GPL and AGPL are out for anything shipped to customers. Keep the approval email in the ticket."
+  }
+]

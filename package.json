@@ -1,6 +1,6 @@
 {
   "name": "pi-memory-folders",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "Pi memory with 0 tools, 0 subprocesses: plain pi-memory folders, relevance-marked summary index, bodies read on demand; large sets use a lazy index.",
   "type": "module",
   "license": "MIT",
@@ -34,6 +34,7 @@
     "format": "biome format --write .",
     "test": "vitest run",
     "eval": "vitest run -c vitest.eval.config.ts",
+    "eval:final": "vitest run -c vitest.final.config.ts",
     "eval:pi": "node eval/pi-eval.mjs",
     "bench": "vitest bench",
     "check": "tsc --noEmit && biome check . && vitest run"

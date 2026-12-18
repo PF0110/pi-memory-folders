@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -58,10 +58,27 @@ const CASES = [
   ["格式化工具是什么", "editor.md"],
 ];
 
+const holdoutMode = process.argv.includes("--holdout");
+const holdoutDir = join(dirname(fileURLToPath(import.meta.url)), "holdout");
+const memories = holdoutMode
+  ? JSON.parse(readFileSync(join(holdoutDir, "memories.json"), "utf-8")).map((entry) => [
+      entry.file,
+      entry.name,
+      entry.description,
+    ])
+  : MEMORIES;
+const cases = holdoutMode
+  ? JSON.parse(readFileSync(join(holdoutDir, "prompts.json"), "utf-8")).map((entry) => [
+      entry.prompt,
+      entry.expect,
+    ])
+  : CASES.map(([prompt, file]) => [prompt, [file]]);
+const positiveCases = cases.filter(([, expected]) => expected.length > 0);
+
 const root = mkdtempSync(join(tmpdir(), "pi-memory-pi-eval-"));
 const project = join(root, "project");
 mkdirSync(join(project, "pi-memory"), { recursive: true });
-for (const [file, name, description] of MEMORIES) {
+for (const [file, name, description] of memories) {
   writeFileSync(
     join(project, "pi-memory", file),
     `---\nname: ${name}\ndescription: ${description}\n---\n${description}。\n`,
@@ -70,7 +87,7 @@ for (const [file, name, description] of MEMORIES) {
 }
 
 let hits = 0;
-for (const [prompt, expected] of CASES) {
+for (const [prompt, expected] of positiveCases) {
   const command = `pi --no-extensions -e "${extension}" --mode json "${prompt}"`;
   const result = spawnSync(command, {
     cwd: project,
@@ -91,14 +108,14 @@ for (const [prompt, expected] of CASES) {
       // Non-JSON line: ignore.
     }
   }
-  const hit = reads.some((path) => path.endsWith(`/pi-memory/${expected}`));
+  const hit = reads.some((path) => expected.some((file) => path.endsWith(`/pi-memory/${file}`)));
   if (hit) hits += 1;
   console.log(
     `${hit ? "HIT " : "MISS"} ${prompt} -> ${reads.map((path) => path.split("/").pop()).join(", ") || "(no read)"}`,
   );
 }
 
-const rate = hits / CASES.length;
-console.log(`\nreal pi read-hit: ${hits}/${CASES.length} = ${(rate * 100).toFixed(1)}%`);
+const rate = hits / positiveCases.length;
+console.log(`\nreal pi read-hit: ${hits}/${positiveCases.length} = ${(rate * 100).toFixed(1)}%`);
 rmSync(root, { recursive: true, force: true });
 process.exit(rate >= 0.8 ? 0 : 1);
