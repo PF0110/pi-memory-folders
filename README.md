@@ -72,7 +72,7 @@ The startup banner's `[Context]` section lists only Pi's core context files (`AG
 
 ## `/memory` command
 
-Read-only: lists the memory files discovered for the current session.
+`/memory` previews exactly what the model sees in its `<memory>` section for the last request — including the `★` markers and `Memory focus` line — as a display-only chat entry (never sent to the model). `/memory list` lists the memory files discovered for the session; `/memory <text>` previews with a custom query.
 
 ## Creating and writing
 

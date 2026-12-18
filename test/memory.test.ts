@@ -539,6 +539,7 @@ describe("workspaceMemory", () => {
     workspaceMemory(pi);
 
     expect(renderers["pi-memory-index"]).toBeDefined();
+    expect(renderers["pi-memory-preview"]).toBeDefined();
     expect(commands.memory).toBeDefined();
 
     const entry = {
@@ -548,17 +549,50 @@ describe("workspaceMemory", () => {
     const expanded = renderers["pi-memory-index"](entry, { expanded: true }, theme);
     expect(collapsed.children).toHaveLength(1);
     expect(expanded.children.length).toBeGreaterThan(1);
+    const preview = renderers["pi-memory-preview"](
+      { data: { text: "line one\nline two" } },
+      { expanded: true },
+      theme,
+    );
+    expect(preview.children.length).toBeGreaterThan(2);
     expect(project).toBeTruthy();
   });
 
-  it("lists files for the /memory command", async () => {
+  it("lists files for /memory list", async () => {
     const { project } = memoryProject(1);
     const { pi, commands } = createMockPi();
     workspaceMemory(pi);
 
     const notify = vi.fn();
-    await commands.memory.handler("", { cwd: project, ui: { notify } });
+    await commands.memory.handler("list", { cwd: project, ui: { notify } });
 
     expect(notify).toHaveBeenCalledWith(expect.stringContaining("memory-00.md"), "info");
+  });
+
+  it("previews the memory section the model sees for /memory", async () => {
+    const root = tempDir();
+    const agentDir = join(root, "agent");
+    const project = join(root, "project");
+    mkdirSync(join(project, "pi-memory"), { recursive: true });
+    writeMemoryFile(join(project, "pi-memory"), "build.md", "构建演示", "构建命令是 make demo");
+    vi.stubEnv("PI_CODING_AGENT_DIR", agentDir);
+
+    const { pi, commands, appendEntry } = createMockPi();
+    workspaceMemory(pi);
+
+    await commands.memory.handler("", {
+      cwd: project,
+      ui: { notify: vi.fn() },
+      sessionManager: {
+        getEntries: () => [
+          { type: "message", message: { role: "user", content: "构建命令是什么" } },
+        ],
+      },
+    });
+
+    expect(appendEntry).toHaveBeenCalledTimes(1);
+    const [entryType, data] = appendEntry.mock.calls[0];
+    expect(entryType).toBe("pi-memory-preview");
+    expect(data.text).toContain("Memory focus (★): build.md");
   });
 });

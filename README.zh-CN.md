@@ -72,7 +72,7 @@ Memory: 137 files across 4 folders. Full index: ~/.pi/agent/cache/pi-memory/<has
 
 ## `/memory` 命令
 
-只读：列出当前会话发现的记忆文件路径，方便确认哪些记忆对模型可见。
+`/memory` 会把模型当前在 `<memory>` 段里看到的内容（含 `★` 标记和 `Memory focus` 行）预览到聊天区——只显示、不发给模型。`/memory list` 列出当前会话发现的记忆文件；`/memory <文本>` 可按自定义查询预览。
 
 ## 创建与写入
 

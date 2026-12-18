@@ -33,6 +33,7 @@ import { Box, Text } from "@earendil-works/pi-tui";
 
 const MEMORY_DIR = "pi-memory";
 const ENTRY_TYPE = "pi-memory-index";
+const PREVIEW_TYPE = "pi-memory-preview";
 const MAX_DESCRIPTION = 80;
 // shortcut: a frontmatter block longer than 4 KB loses its fields and falls
 // back to the body summary; fields are one line each, so real files never hit it.
@@ -583,6 +584,29 @@ interface EntryGroup {
   files: string[];
 }
 
+function lastUserPrompt(ctx: { sessionManager: { getEntries(): unknown[] } }): string {
+  try {
+    const entries = ctx.sessionManager.getEntries() as Array<Record<string, any>>;
+    for (let i = entries.length - 1; i >= 0; i -= 1) {
+      const entry = entries[i];
+      if (entry?.type !== "message") continue;
+      const message = entry.message as Record<string, any> | undefined;
+      if (message?.role !== "user") continue;
+      const content = message.content;
+      if (typeof content === "string") return content;
+      if (Array.isArray(content)) {
+        return content
+          .filter((block) => block?.type === "text")
+          .map((block) => String(block.text ?? ""))
+          .join("\n");
+      }
+    }
+  } catch {
+    // Session unavailable: no prompt to preview.
+  }
+  return "";
+}
+
 export default function workspaceMemory(pi: ExtensionAPI) {
   pi.on("before_agent_start", async (event, ctx) => {
     const options = event.systemPromptOptions;
@@ -620,6 +644,23 @@ export default function workspaceMemory(pi: ExtensionAPI) {
     return box;
   });
 
+  pi.registerEntryRenderer(PREVIEW_TYPE, (entry, { expanded }, theme) => {
+    const data = entry.data as { text: string };
+    const box = new Box(1, 1, (text) => theme.bg("customMessageBg", text));
+    box.addChild(new Text(theme.bold("pi-memory · what the model sees")));
+    const lines = data.text.split("\n");
+    const shown = expanded ? lines : lines.slice(0, 24);
+    for (const line of shown) {
+      box.addChild(new Text(line));
+    }
+    if (!expanded && lines.length > shown.length) {
+      box.addChild(
+        new Text(theme.fg("dim", `… ${lines.length - shown.length} more lines (Ctrl+O)`)),
+      );
+    }
+    return box;
+  });
+
   pi.on("session_start", async (event, ctx) => {
     // One visible marker per fresh session; resumes already carry the old one.
     if (event.reason !== "startup" && event.reason !== "new") return;
@@ -635,8 +676,9 @@ export default function workspaceMemory(pi: ExtensionAPI) {
   });
 
   pi.registerCommand("memory", {
-    description: "List the pi-memory files discovered for this session",
-    handler: async (_args, ctx) => {
+    description:
+      "Preview the memory section the model sees (★ = related to the last request); /memory list shows file paths",
+    handler: async (args, ctx) => {
       const groups = memoryGroups(ctx.cwd);
       if (groups.length === 0) {
         ctx.ui.notify(
@@ -645,11 +687,20 @@ export default function workspaceMemory(pi: ExtensionAPI) {
         );
         return;
       }
-      const lines = groups.map(
-        (group) =>
-          `${group.dir.replace(/\\/g, "/")}:\n${group.items.map((item) => `  ${item.file}`).join("\n")}`,
-      );
-      ctx.ui.notify(lines.join("\n"), "info");
+      if (args.trim() === "list") {
+        const lines = groups.map(
+          (group) =>
+            `${group.dir.replace(/\\/g, "/")}:\n${group.items.map((item) => `  ${item.file}`).join("\n")}`,
+        );
+        ctx.ui.notify(lines.join("\n"), "info");
+        return;
+      }
+      const query = args.trim() && args.trim() !== "show" ? args.trim() : lastUserPrompt(ctx);
+      const parts = [
+        buildMemorySection(ctx.cwd, groups, query, getAgentDir()),
+        buildMemoryFocus(groups, query),
+      ];
+      pi.appendEntry(PREVIEW_TYPE, { text: parts.filter((part) => part.length > 0).join("\n\n") });
     },
   });
 }
