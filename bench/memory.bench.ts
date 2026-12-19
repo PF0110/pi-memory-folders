@@ -6,6 +6,7 @@ import { afterAll, bench, describe } from "vitest";
 import {
   focusNames,
   memoryGroups,
+  memoryGroupsAsync,
   memorySection,
   resetMemoryScanCache,
 } from "../extensions/memory.js";
@@ -87,6 +88,17 @@ describe("focus names", () => {
   });
   bench("focus names 1000 memories (no match)", () => {
     focusNames(groups1000, "天气怎么样");
+  });
+});
+
+describe("parallel cold scan", () => {
+  bench("cold async scan 200 files", async () => {
+    resetMemoryScanCache();
+    await memoryGroupsAsync(medium, agentDir, root);
+  });
+  bench("cold async scan 1000 files", async () => {
+    resetMemoryScanCache();
+    await memoryGroupsAsync(large, agentDir, root);
   });
 });
 

@@ -6,6 +6,7 @@ import { afterAll, bench, describe } from "vitest";
 import {
   focusNames,
   memoryGroups,
+  memoryGroupsAsync,
   memorySection,
   resetMemoryScanCache,
 } from "../extensions/memory.js";
@@ -37,6 +38,11 @@ describe("warm hook components (1000 memories)", () => {
   });
   bench("full hook", () => {
     const groups = memoryGroups(project, agentDir, root);
+    memorySection(project, { agentDir, stopAt: root });
+    focusNames(groups, prompt);
+  });
+  bench("full hook (async)", async () => {
+    const groups = await memoryGroupsAsync(project, agentDir, root);
     memorySection(project, { agentDir, stopAt: root });
     focusNames(groups, prompt);
   });

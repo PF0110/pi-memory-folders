@@ -18,6 +18,7 @@ import workspaceMemory, {
   getMemoryScanStats,
   indexFilePath,
   memoryGroups,
+  memoryGroupsAsync,
   memorySection,
   readMemoryItem,
   repairReadPath,
@@ -357,6 +358,30 @@ Project (<ROOT>/repo/pi-memory):
 });
 
 describe("scan cache", () => {
+  it("async cold scan returns the same groups", async () => {
+    const { root, agentDir, project } = memoryProject(3);
+
+    const groups = await memoryGroupsAsync(project, agentDir, root);
+
+    expect(groups.reduce((sum, group) => sum + group.items.length, 0)).toBe(3);
+    expect(groups[0]?.items[0]?.file).toBe("memory-00.md");
+  });
+
+  it("async scan sees a folder created after an empty scan", async () => {
+    const root = tempDir();
+    const agentDir = join(root, "agent");
+    const project = join(root, "project");
+    mkdirSync(agentDir);
+    mkdirSync(project);
+    resetMemoryScanCache();
+
+    expect(await memoryGroupsAsync(project, agentDir)).toEqual([]);
+    mkdirSync(join(project, "pi-memory"));
+    writeMemoryFile(join(project, "pi-memory"), "first.md", "first", "the first memory");
+    const groups = await memoryGroupsAsync(project, agentDir);
+    expect(groups.flatMap((group) => group.items.map((item) => item.file))).toContain("first.md");
+  });
+
   it("does not read file contents again when nothing changed", () => {
     const { root, agentDir, project } = memoryProject(3);
 

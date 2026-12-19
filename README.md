@@ -65,7 +65,7 @@ Focus: build.md, deploy.md
 
 The focus line lists up to six file names (never descriptions), so it costs roughly 10 tokens. No relevance score is written into the menu and no bodies are injected. The index is rescanned every agent run: edits and deletions appear on the next turn.
 
-**Wrong-path reads.** Models sometimes aim a read next to the index file (`~/.pi/agent/cache/pi-memory/<name>.md`), where no memory exists, and lose a round trip to the error. When such a path names exactly one memory file, the extension redirects the read to that memory and prefixes the result with `[pi-memory] actual file: <real path>` so the next call goes to the right place. Writes and edits into the index cache are refused, and the reason names the real memory path. Only non-existent paths inside the index cache folder are affected; existing files, ambiguous names and other folders are untouched. This costs nothing in the system prompt — the note appears only in the redirected result.
+**Wrong-path reads.** Models sometimes aim a read next to the index file (`~/.pi/agent/cache/pi-memory/<name>.md`), where no memory exists, and lose a round trip to the error. When such a path names exactly one memory file, the extension redirects the read to that memory and prefixes the result with `[pi-memory] actual file: <real path>` so the next call goes to the right place. Writes and edits through the `write`/`edit` tools into the index cache are refused, and the reason names the real memory path. Only non-existent paths inside the index cache folder are affected; existing files, ambiguous names and other folders are untouched. This costs nothing in the system prompt — the note appears only in the redirected result.
 
 ## What you see at session start
 
@@ -106,10 +106,12 @@ Every pi-memory folder is watched (`fs.watch`), scanned with an mtime cache and 
 | Cold scan, 20 files                     | ~3–6 ms       |
 | Cold scan, 200 files                    | ~18–35 ms     |
 | Cold scan, 1000 files                   | ~95–170 ms    |
+| Cold scan, 200 files (parallel)         | ~7 ms         |
+| Cold scan, 1000 files (parallel)        | ~32 ms        |
 | Focus names, 1000 memories (match)      | ~0.18 ms      |
 | Focus names, 1000 memories (no match)   | ~1 µs         |
 
-Cold scans are I/O-bound and vary with disk/CPU load; the ranges cover observed runs. The per-run hot path is cached. A full stat validation runs every 5 minutes as a fallback.
+Cold scans are I/O-bound and vary with disk/CPU load; the ranges cover observed runs. The prompt hook uses the parallel scan; tool paths use the sync scan. The per-run hot path is cached. A full stat validation runs every 5 minutes as a fallback.
 
 ## Evaluation
 
@@ -152,4 +154,4 @@ Summaries from project/parent `pi-memory/` folders go straight into the system p
 
 ## License
 
-MIT — rewritten from [juanje/pi-agents-memory](https://github.com/juanje/pi-agents-memory).
+MIT. See [LICENSE](LICENSE).

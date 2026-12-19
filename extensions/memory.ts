@@ -15,6 +15,7 @@ import {
   closeSync,
   existsSync,
   type FSWatcher,
+  promises as fsp,
   mkdirSync,
   openSync,
   readdirSync,
@@ -320,6 +321,29 @@ function readPrefix(file: string): string {
   return probe;
 }
 
+async function readBytesAsync(file: string, size: number): Promise<string> {
+  try {
+    const handle = await fsp.open(file, "r");
+    try {
+      const buffer = Buffer.alloc(size);
+      const { bytesRead } = await handle.read(buffer, 0, size, 0);
+      return buffer.toString("utf-8", 0, bytesRead).replace(/^\uFEFF/, "");
+    } finally {
+      await handle.close();
+    }
+  } catch {
+    return "";
+  }
+}
+
+async function readPrefixAsync(file: string): Promise<string> {
+  const probe = await readBytesAsync(file, READ_PROBE);
+  if (probe.startsWith("---") && !hasCompleteFrontmatter(probe)) {
+    return readBytesAsync(file, READ_PREFIX);
+  }
+  return probe;
+}
+
 function parseFrontmatter(text: string): { name: string; description: string; bodyStart: number } {
   const lines = text.split(/\r?\n/);
   if (lines[0]?.trim() !== "---") return { name: "", description: "", bodyStart: 0 };
@@ -568,10 +592,82 @@ function readItemCached(dir: string, file: string, validate: boolean): MemoryIte
   }
 }
 
+async function readItemCachedAsync(
+  dir: string,
+  file: string,
+  validate: boolean,
+): Promise<MemoryItem | null> {
+  const path = join(dir, file);
+  const cached = fileCache.get(path);
+  if (!validate && watchers.has(dir) && cached) {
+    scanStats.hits += 1;
+    return cached.item;
+  }
+  try {
+    const info = await fsp.stat(path);
+    if (cached && cached.mtimeMs === info.mtimeMs && cached.size === info.size) {
+      scanStats.hits += 1;
+      return cached.item;
+    }
+    scanStats.misses += 1;
+    scanStats.reads += 1;
+    cacheGeneration += 1;
+    const text = await readPrefixAsync(path);
+    return cacheItem(path, info, text, file);
+  } catch {
+    fileCache.delete(path);
+    return null;
+  }
+}
+
+async function mapLimit<T, R>(
+  items: T[],
+  limit: number,
+  fn: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (true) {
+      const index = next;
+      next += 1;
+      if (index >= items.length) return;
+      results[index] = await fn(items[index]);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
 export function listMemoryItems(dir: string, validate = false): MemoryItem[] {
   return listNames(dir, validate)
     .map((name) => readItemCached(dir, name, validate))
     .filter((item): item is MemoryItem => item !== null);
+}
+
+function storeGroups(
+  key: string,
+  cwd: string,
+  agentDir: string,
+  stopAt: string | undefined,
+  groups: MemoryGroup[],
+): void {
+  // An empty result must not be cached: a directory created later has no
+  // watcher yet, so the cache would hide the first memory for five minutes.
+  if (groups.length > 0) {
+    groupsCache.set(key, { generation: cacheGeneration, groups });
+    lastGroups = { cwd, agentDir, stopAt: stopAt ?? "", generation: cacheGeneration, groups };
+  } else {
+    groupsCache.delete(key);
+    lastGroups = undefined;
+  }
+}
+
+function finishValidation(validate: boolean): void {
+  if (validate) {
+    lastValidationAt = Date.now();
+    validationEpoch += 1;
+  }
 }
 
 /** Discovered folders that actually hold at least one memory file. */
@@ -594,21 +690,42 @@ export function memoryGroups(
     const groups = discoverMemoryDirs(cwd, agentDir, stopAt)
       .map(({ dir, level }) => ({ dir, level, items: listMemoryItems(dir, validate) }))
       .filter((group) => group.items.length > 0);
-    // An empty result must not be cached: a directory created later has no
-    // watcher yet, so the cache would hide the first memory for five minutes.
-    if (groups.length > 0) {
-      groupsCache.set(key, { generation: cacheGeneration, groups });
-      lastGroups = { cwd, agentDir, stopAt: stopAt ?? "", generation: cacheGeneration, groups };
-    } else {
-      groupsCache.delete(key);
-      lastGroups = undefined;
-    }
+    storeGroups(key, cwd, agentDir, stopAt, groups);
     return groups;
   } finally {
-    if (validate) {
-      lastValidationAt = Date.now();
-      validationEpoch += 1;
-    }
+    finishValidation(validate);
+  }
+}
+
+/** Parallel cold scan for the agent hook; warm calls still hit the caches. */
+export async function memoryGroupsAsync(
+  cwd: string,
+  agentDir = getAgentDir(),
+  stopAt?: string,
+): Promise<MemoryGroup[]> {
+  const validate = Date.now() - lastValidationAt >= VALIDATION_INTERVAL_MS;
+  const fast = tryLastGroups(cwd, agentDir, stopAt);
+  if (fast) return fast;
+  const key = `${cwd}|${agentDir}|${stopAt ?? ""}`;
+  if (!validate) {
+    const cached = groupsCache.get(key);
+    if (cached && cached.generation === cacheGeneration) return cached.groups;
+  }
+  try {
+    const groups = await Promise.all(
+      discoverMemoryDirs(cwd, agentDir, stopAt).map(async ({ dir, level }) => {
+        const names = listNames(dir, validate);
+        const items = (
+          await mapLimit(names, 32, (name) => readItemCachedAsync(dir, name, validate))
+        ).filter((item): item is MemoryItem => item !== null);
+        return { dir, level, items };
+      }),
+    );
+    const filtered = groups.filter((group) => group.items.length > 0);
+    storeGroups(key, cwd, agentDir, stopAt, filtered);
+    return filtered;
+  } finally {
+    finishValidation(validate);
   }
 }
 
@@ -1026,7 +1143,7 @@ export default function workspaceMemory(pi: ExtensionAPI) {
     const options = event.systemPromptOptions;
     if (!options) return;
     const prompt = event.messageType === "user" ? (event.prompt ?? "") : "";
-    const groups = memoryGroups(ctx.cwd);
+    const groups = await memoryGroupsAsync(ctx.cwd);
     options.sections.memory = buildMemorySection(ctx.cwd, groups, getAgentDir());
     const focus = focusNames(groups, prompt);
     if (focus.length > 0) {
@@ -1114,7 +1231,7 @@ export default function workspaceMemory(pi: ExtensionAPI) {
   pi.on("session_start", async (event, ctx) => {
     // One visible marker per fresh session; resumes already carry the old one.
     if (event.reason !== "startup" && event.reason !== "new") return;
-    const groups = memoryGroups(ctx.cwd);
+    const groups = await memoryGroupsAsync(ctx.cwd);
     if (groups.length === 0) return;
     pi.appendEntry(ENTRY_TYPE, {
       groups: groups.map(({ dir, level, items }) => ({
@@ -1128,7 +1245,7 @@ export default function workspaceMemory(pi: ExtensionAPI) {
   pi.registerCommand("memory", {
     description: "Preview the memory menu the model sees; /memory list shows file paths",
     handler: async (args, ctx) => {
-      const groups = memoryGroups(ctx.cwd);
+      const groups = await memoryGroupsAsync(ctx.cwd);
       if (groups.length === 0) {
         ctx.ui.notify(
           "No pi-memory files. Create pi-memory/<name>.md in the working directory to add one.",
