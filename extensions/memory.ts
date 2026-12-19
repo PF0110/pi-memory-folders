@@ -3,15 +3,14 @@
  *
  * Discovers pi-memory/ folders like AGENTS.md: the global agent dir, then every
  * ancestor of the cwd (nearest last). Each memory is one markdown file with
- * `name` and `description` frontmatter. Only the summaries form an index in the
- * system prompt; bodies stay out of context until the model decides to read
- * them. Small indexes are inlined; large ones move to a generated index file
- * the model can read on demand. A collapsible session-start entry shows the
- * developer which files are loaded, without spending any LLM context. The
- * extension never creates or edits memory files.
+ * `name` and `description` frontmatter. The system prompt carries a compact
+ * menu: the full index for small sets, or a pointer to a generated index file
+ * for large sets. The model chooses what to read; the extension never predicts
+ * relevance, never injects bodies, and never creates or edits memory files.
+ * A read addressed next to the index file is answered from the real memory and
+ * its result names that file; writes into the index cache are refused.
  */
 
-import { createHash } from "node:crypto";
 import {
   closeSync,
   existsSync,
@@ -29,38 +28,36 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
-import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import {
+  type ExtensionAPI,
+  isReadToolResult,
+  isToolCallEventType,
+} from "@earendil-works/pi-coding-agent";
 import { Box, Text } from "@earendil-works/pi-tui";
 
 const MEMORY_DIR = "pi-memory";
 const ENTRY_TYPE = "pi-memory-index";
 const PREVIEW_TYPE = "pi-memory-preview";
 const MAX_DESCRIPTION = 80;
-// Body text used only for relevance scoring, never rendered into the prompt.
-const BODY_HINT_CHARS = 200;
-const MAX_BODY_SCORE = 2;
 // shortcut: a frontmatter block longer than 4 KB loses its fields and falls
 // back to the body summary; fields are one line each, so real files never hit it.
 const READ_PREFIX = 4096;
 const READ_PROBE = 512;
-// Inline the full index while it stays small; above this the prompt keeps only
-// a pointer and the full index moves to a generated cache file.
+// Inline the full menu while it stays small; above this the prompt keeps only a
+// pointer and the full index moves to a generated cache file.
 const FULL_INDEX_MAX = 12;
-const MAX_FOCUS = 6;
-const MIN_SCORE = 2;
-// Keep entries close to the best match, so a common word shared by many
-// memories cannot star unrelated files.
-const RELATIVE_THRESHOLD = 0.7;
 const INDEX_MAX_LINES = 150;
 const INDEX_MAX_BYTES = 12 * 1024;
 // Trust the watcher-backed cache between periodic stat validations.
 const VALIDATION_INTERVAL_MS = 5 * 60_000;
 
 const INSTRUCTIONS =
-  'Memory: read a file only when its description matters; ★ marks files related to the current request. To remember something durable, write pi-memory/<name>.md with a name and a "when to read" description.';
+  "Memory: read when the description matters; write pi-memory/<name>.md (name/description).";
 
-const NO_FILES =
-  'Memory: none yet. Write pi-memory/<name>.md with a name and a "when to read" description when something durable comes up.';
+const NO_FILES = "Memory: none yet; write pi-memory/<name>.md (name/description).";
+
+const FOCUS_MAX = 6;
+const FOCUS_MIN_SCORE = 2;
 
 const EN_STOPWORDS = new Set([
   "the",
@@ -109,6 +106,7 @@ const EN_STOPWORDS = new Set([
   "we",
   "my",
   "our",
+  "am",
 ]);
 
 const CJK_STOP_BIGRAMS = new Set([
@@ -153,13 +151,7 @@ export interface MemoryGroup {
   items: MemoryItem[];
 }
 
-export interface FocusItem extends MemoryItem {
-  dir: string;
-  score: number;
-}
-
 export interface MemorySectionOptions {
-  prompt?: string;
   agentDir?: string;
   stopAt?: string;
 }
@@ -171,34 +163,19 @@ interface ScanStats {
   watcherEvents: number;
 }
 
-interface ScoredTokens {
+interface ItemTokens {
   name: Set<string>;
   description: Set<string>;
   file: Set<string>;
 }
 
-interface FileCacheValue {
-  mtimeMs: number;
-  size: number;
-  item: MemoryItem;
-  tokens: ScoredTokens;
-  bodyHint: string;
-}
+const ITEM_TOKENS = Symbol("pi-memory-tokens");
+type ItemWithTokens = MemoryItem & { [ITEM_TOKENS]?: ItemTokens };
 
-interface Posting {
-  index: number;
-  weight: number;
-  body: boolean;
-}
-
-interface FocusIndex {
-  entries: Array<{ item: MemoryItem; dir: string }>;
-  postings: Map<string, Posting[]>;
-}
-
-const fileCache = new Map<string, FileCacheValue>();
-const bodyHints = new Map<string, string>();
-const indexByGroups = new WeakMap<MemoryGroup[], FocusIndex>();
+const fileCache = new Map<
+  string,
+  { mtimeMs: number; size: number; item: MemoryItem; tokens: ItemTokens }
+>();
 const dirCache = new Map<string, { mtimeMs: number; names: string[] }>();
 const watchers = new Map<string, FSWatcher>();
 const scanStats: ScanStats = { hits: 0, misses: 0, reads: 0, watcherEvents: 0 };
@@ -208,15 +185,24 @@ const groupsCache = new Map<string, { generation: number; groups: MemoryGroup[] 
 let cacheGeneration = 0;
 let lastValidationAt = 0;
 let validateAll = false;
+let cachedAgentDir: string | undefined;
+let lastSection:
+  | { cwd: string; agentDir: string; stopAt: string; generation: number; text: string }
+  | undefined;
+let lastGroups:
+  | { cwd: string; agentDir: string; stopAt: string; generation: number; groups: MemoryGroup[] }
+  | undefined;
 
 export function resetMemoryScanCache(): void {
   fileCache.clear();
-  bodyHints.clear();
   dirCache.clear();
   indexFileCache.clear();
   sectionCache.clear();
   groupsCache.clear();
   cacheGeneration = 0;
+  cachedAgentDir = undefined;
+  lastSection = undefined;
+  lastGroups = undefined;
   for (const watcher of watchers.values()) watcher.close();
   watchers.clear();
   scanStats.hits = 0;
@@ -244,10 +230,7 @@ function ensureWatcher(dir: string): void {
       dirCache.delete(dir);
       const prefix = dir.endsWith(sep) ? dir : `${dir}${sep}`;
       for (const key of fileCache.keys()) {
-        if (key.startsWith(prefix) || key.startsWith(`${dir}/`)) {
-          fileCache.delete(key);
-          bodyHints.delete(key);
-        }
+        if (key.startsWith(prefix) || key.startsWith(`${dir}/`)) fileCache.delete(key);
       }
     });
     watcher.on("error", () => {
@@ -379,12 +362,36 @@ function memoryItemFromText(text: string, fileName: string): MemoryItem {
   };
 }
 
-function extractBodyHint(text: string): string {
-  const { bodyStart } = parseFrontmatter(text);
-  return text.split(/\r?\n/).slice(bodyStart).join(" ").toLowerCase().slice(0, BODY_HINT_CHARS);
+export function readMemoryItem(file: string, fileName = basename(file)): MemoryItem {
+  return memoryItemFromText(readPrefix(file), fileName);
 }
 
-function itemTokens(item: MemoryItem): ScoredTokens {
+export function tokenize(text: string): Set<string> {
+  const tokens = new Set<string>();
+  const lower = text.toLowerCase();
+  for (const match of lower.matchAll(/[a-z0-9][a-z0-9_+.-]+/g)) {
+    const word = match[0];
+    if (word.length >= 2 && !EN_STOPWORDS.has(word)) {
+      tokens.add(word);
+      if (word.length >= 4 && word.endsWith("s") && !word.endsWith("ss")) {
+        tokens.add(word.slice(0, -1));
+      }
+    }
+  }
+  for (const run of lower.match(/[\u4e00-\u9fff]+/g) ?? []) {
+    if (run.length === 1) {
+      tokens.add(run);
+      continue;
+    }
+    for (let i = 0; i < run.length - 1; i += 1) {
+      const bigram = run.slice(i, i + 2);
+      if (!CJK_STOP_BIGRAMS.has(bigram)) tokens.add(bigram);
+    }
+  }
+  return tokens;
+}
+
+function tokensForItem(item: MemoryItem): ItemTokens {
   return {
     name: tokenize(item.name),
     description: tokenize(item.description),
@@ -392,8 +399,112 @@ function itemTokens(item: MemoryItem): ScoredTokens {
   };
 }
 
-export function readMemoryItem(file: string, fileName = basename(file)): MemoryItem {
-  return memoryItemFromText(readPrefix(file), fileName);
+function attachTokens(item: MemoryItem): MemoryItem {
+  Object.defineProperty(item, ITEM_TOKENS, {
+    value: tokensForItem(item),
+    enumerable: false,
+  });
+  return item;
+}
+
+function cacheItem(
+  path: string,
+  info: { mtimeMs: number; size: number },
+  text: string,
+  file: string,
+): MemoryItem {
+  const item = attachTokens(memoryItemFromText(text, file));
+  fileCache.set(path, {
+    mtimeMs: info.mtimeMs,
+    size: info.size,
+    item,
+    tokens: (item as ItemWithTokens)[ITEM_TOKENS] as ItemTokens,
+  });
+  return item;
+}
+
+// Query-side only: never written into the prompt, never changes memory text.
+const FOCUS_ALIASES: Record<string, string[]> = {
+  review: ["评审"],
+  tests: ["测试"],
+  test: ["测试"],
+  e2e: ["端到端"],
+  app: ["应用"],
+  running: ["运行"],
+  run: ["运行"],
+  first: ["第一"],
+  deploy: ["部署"],
+  deployment: ["部署"],
+  cache: ["缓存"],
+  branch: ["分支"],
+  merge: ["合并"],
+  config: ["配置"],
+  permission: ["权限"],
+  page: ["分页"],
+  pagination: ["分页"],
+  database: ["数据库"],
+  commit: ["提交"],
+  schema: ["表结构"],
+  login: ["登录"],
+  user: ["用户"],
+  current: ["当前"],
+  task: ["任务"],
+  error: ["错误"],
+  api: ["接口"],
+  docs: ["文档"],
+  document: ["文档"],
+  build: ["构建"],
+  release: ["发布"],
+  rollback: ["回滚"],
+  security: ["安全"],
+  logging: ["日志"],
+  migration: ["迁移"],
+  "end-to-end": ["端到端"],
+  名字: ["name"],
+  name: ["名字"],
+  称呼: ["name"],
+  构建: ["build"],
+  编译: ["build"],
+  部署: ["deploy"],
+  上线: ["deploy", "production"],
+  发布: ["release"],
+  测试: ["test"],
+  配置: ["config"],
+  分支: ["branch"],
+  合并: ["merge"],
+  回滚: ["rollback"],
+  权限: ["permission"],
+  数据库: ["database"],
+  端口: ["port"],
+  日志: ["logging"],
+  安全: ["security"],
+  缓存: ["cache"],
+  迁移: ["migration"],
+  金额: ["currency"],
+  时区: ["timezone"],
+  评审: ["review"],
+  用户: ["user"],
+  任务: ["task"],
+  当前: ["current"],
+  错误: ["error"],
+  接口: ["api"],
+  文档: ["docs"],
+  环境变量: ["env"],
+  依赖: ["dependency"],
+  版本: ["version"],
+};
+
+function expandFocusTokens(tokens: Set<string>): Map<string, number> {
+  const expanded = new Map<string, number>();
+  for (const token of tokens) expanded.set(token, 1);
+  for (const token of tokens) {
+    const aliases = FOCUS_ALIASES[token];
+    if (!aliases) continue;
+    for (const alias of aliases) {
+      for (const part of tokenize(alias)) expanded.set(part, 1);
+    }
+  }
+  return expanded;
 }
 
 function listNames(dir: string): string[] {
@@ -438,15 +549,9 @@ function readItemCached(dir: string, file: string): MemoryItem | null {
     scanStats.reads += 1;
     cacheGeneration += 1;
     const text = readPrefix(path);
-    const item = memoryItemFromText(text, file);
-    const tokens = itemTokens(item);
-    const bodyHint = extractBodyHint(text);
-    fileCache.set(path, { mtimeMs: info.mtimeMs, size: info.size, item, tokens, bodyHint });
-    bodyHints.set(path, bodyHint);
-    return item;
+    return cacheItem(path, info, text, file);
   } catch {
     fileCache.delete(path);
-    bodyHints.delete(path);
     return null;
   }
 }
@@ -457,177 +562,6 @@ export function listMemoryItems(dir: string): MemoryItem[] {
     .filter((item): item is MemoryItem => item !== null);
 }
 
-export function tokenize(text: string): Set<string> {
-  const tokens = new Set<string>();
-  const lower = text.toLowerCase();
-  for (const match of lower.matchAll(/[a-z0-9][a-z0-9_+.-]+/g)) {
-    const word = match[0];
-    if (word.length >= 2 && !EN_STOPWORDS.has(word)) tokens.add(word);
-  }
-  for (const run of lower.match(/[\u4e00-\u9fff]+/g) ?? []) {
-    if (run.length === 1) {
-      tokens.add(run);
-      continue;
-    }
-    for (let i = 0; i < run.length - 1; i += 1) {
-      const bigram = run.slice(i, i + 2);
-      if (!CJK_STOP_BIGRAMS.has(bigram)) tokens.add(bigram);
-    }
-  }
-  return tokens;
-}
-
-export function scoreMemory(promptTokens: Set<string>, item: MemoryItem): number {
-  if (promptTokens.size === 0) return 0;
-  const nameTokens = tokenize(item.name);
-  const descriptionTokens = tokenize(item.description);
-  const fileTokens = tokenize(item.file.replace(/\.md$/i, ""));
-  let score = 0;
-  for (const token of promptTokens) {
-    if (nameTokens.has(token)) score += 3;
-    if (descriptionTokens.has(token)) score += 1;
-    if (fileTokens.has(token)) score += 1;
-  }
-  return score;
-}
-
-// Query-side aliases only: they never change the prompt or the index content,
-// they only let a short question hit the words a memory actually uses.
-const QUERY_ALIASES: Record<string, string[]> = {
-  叫我: ["名字", "称呼", "用户"],
-  我叫: ["名字", "称呼", "用户"],
-  名字: ["称呼", "叫我", "用户"],
-  称呼: ["名字", "叫我", "用户"],
-  用户: ["名字", "称呼"],
-  女友: ["女朋友", "对象"],
-  对象: ["女朋友", "女友"],
-  在做: ["任务", "当前", "进度"],
-  做什: ["任务", "进度"],
-  干什: ["任务", "进度"],
-  任务: ["当前", "进度"],
-  当前: ["任务"],
-  构建: ["编译", "build", "make"],
-  编译: ["构建", "build"],
-  build: ["构建", "编译"],
-  部署: ["发布", "deploy", "上线"],
-  发布: ["部署", "deploy"],
-  deploy: ["部署", "发布"],
-  测试: ["test", "vitest"],
-  test: ["测试"],
-  包管理: ["npm", "pnpm", "yarn", "依赖"],
-  依赖: ["包管理", "npm", "pnpm"],
-  配置: ["config", "设置"],
-  config: ["配置", "设置"],
-  回答: ["中文", "语言"],
-  中文: ["回答", "语言"],
-  流程: ["发版", "发布", "部署", "上线"],
-  单测: ["测试"],
-  跑测: ["测试"],
-  做到: ["进度"],
-  到哪: ["进度"],
-  package: ["包管理", "pnpm"],
-  manager: ["包管理"],
-  file: ["文件"],
-  production: ["上线", "发布"],
-  database: ["数据库"],
-  port: ["端口"],
-  tests: ["测试"],
-};
-
-function tokenWeight(token: string): number {
-  // Latin words of 4+ characters are much more discriminative than a CJK bigram.
-  return /^[a-z0-9]/.test(token) && token.length >= 4 ? 2 : 1;
-}
-
-export function expandQueryTokens(tokens: Set<string>): Map<string, number> {
-  const expanded = new Map<string, number>();
-  for (const token of tokens) expanded.set(token, tokenWeight(token));
-  for (const token of tokens) {
-    const aliases = QUERY_ALIASES[token];
-    if (!aliases) continue;
-    const weight = tokenWeight(token);
-    for (const alias of aliases) {
-      // Aliases are raw text; split them the same way as any other input so a
-      // multi-character Chinese alias matches the bigram postings.
-      for (const part of tokenize(alias)) {
-        expanded.set(part, Math.max(expanded.get(part) ?? 0, weight));
-      }
-    }
-  }
-  return expanded;
-}
-
-function focusIndexFor(groups: MemoryGroup[]): FocusIndex {
-  const cached = indexByGroups.get(groups);
-  if (cached) return cached;
-  const entries: Array<{ item: MemoryItem; dir: string }> = [];
-  const postings = new Map<string, Posting[]>();
-  for (const group of groups) {
-    for (const item of group.items) {
-      const index = entries.length;
-      entries.push({ item, dir: group.dir });
-      const path = join(group.dir, item.file);
-      const cachedItem = fileCache.get(path);
-      const tokens = cachedItem?.tokens ?? itemTokens(item);
-      const add = (set: Set<string>, weight: number, body = false) => {
-        for (const token of set) {
-          const posting: Posting = { index, weight, body };
-          const list = postings.get(token);
-          if (list) list.push(posting);
-          else postings.set(token, [posting]);
-        }
-      };
-      add(tokens.name, 3);
-      add(tokens.description, 1);
-      add(tokens.file, 1);
-      const bodyHint = bodyHints.get(path);
-      if (bodyHint) add(tokenize(bodyHint), 1, true);
-    }
-  }
-  const focusIndex: FocusIndex = { entries, postings };
-  indexByGroups.set(groups, focusIndex);
-  return focusIndex;
-}
-
-function scoreFocusIndex(index: FocusIndex, prompt: string, limit: number): FocusItem[] {
-  if (!prompt) return [];
-  const tokens = expandQueryTokens(tokenize(prompt));
-  if (tokens.size === 0) return [];
-  const totals = new Map<number, { score: number; body: number }>();
-  const totalItems = index.entries.length;
-  for (const [token, weight] of tokens) {
-    const list = index.postings.get(token);
-    if (!list) continue;
-    // Rare tokens are far more informative than a word shared by many memories.
-    const idf = 1 + Math.log(1 + totalItems / (1 + list.length));
-    for (const posting of list) {
-      const total = totals.get(posting.index) ?? { score: 0, body: 0 };
-      const contribution = posting.weight * weight * idf;
-      if (posting.body) total.body += contribution;
-      else total.score += contribution;
-      totals.set(posting.index, total);
-    }
-  }
-  const scored: FocusItem[] = [];
-  let best = 0;
-  for (const [entryIndex, total] of totals) {
-    const score = total.score + Math.min(total.body, MAX_BODY_SCORE * 2);
-    if (score < MIN_SCORE) continue;
-    const entry = index.entries[entryIndex];
-    if (!entry) continue;
-    if (score > best) best = score;
-    scored.push({ ...entry.item, dir: entry.dir, score });
-  }
-  return scored
-    .filter((item) => item.score >= best * RELATIVE_THRESHOLD)
-    .sort((a, b) => b.score - a.score || a.file.localeCompare(b.file))
-    .slice(0, limit);
-}
-
-export function selectFocus(groups: MemoryGroup[], prompt: string, limit = MAX_FOCUS): FocusItem[] {
-  return scoreFocusIndex(focusIndexFor(groups), prompt, limit);
-}
-
 /** Discovered folders that actually hold at least one memory file. */
 export function memoryGroups(
   cwd: string,
@@ -635,6 +569,8 @@ export function memoryGroups(
   stopAt?: string,
 ): MemoryGroup[] {
   validateAll = Date.now() - lastValidationAt >= VALIDATION_INTERVAL_MS;
+  const fast = tryLastGroups(cwd, agentDir, stopAt);
+  if (fast) return fast;
   const key = `${cwd}|${agentDir}|${stopAt ?? ""}`;
   if (!validateAll) {
     const cached = groupsCache.get(key);
@@ -645,6 +581,7 @@ export function memoryGroups(
       .map(({ dir, level }) => ({ dir, level, items: listMemoryItems(dir) }))
       .filter((group) => group.items.length > 0);
     groupsCache.set(key, { generation: cacheGeneration, groups });
+    lastGroups = { cwd, agentDir, stopAt: stopAt ?? "", generation: cacheGeneration, groups };
     return groups;
   } finally {
     if (validateAll) {
@@ -762,15 +699,9 @@ async function readItemCachedAsync(dir: string, file: string): Promise<MemoryIte
     scanStats.reads += 1;
     cacheGeneration += 1;
     const text = await readPrefixAsync(path);
-    const item = memoryItemFromText(text, file);
-    const tokens = itemTokens(item);
-    const bodyHint = extractBodyHint(text);
-    fileCache.set(path, { mtimeMs: info.mtimeMs, size: info.size, item, tokens, bodyHint });
-    bodyHints.set(path, bodyHint);
-    return item;
+    return cacheItem(path, info, text, file);
   } catch {
     fileCache.delete(path);
-    bodyHints.delete(path);
     return null;
   }
 }
@@ -801,6 +732,8 @@ export async function memoryGroupsAsync(
   stopAt?: string,
 ): Promise<MemoryGroup[]> {
   validateAll = Date.now() - lastValidationAt >= VALIDATION_INTERVAL_MS;
+  const fast = tryLastGroups(cwd, agentDir, stopAt);
+  if (fast) return fast;
   const key = `${cwd}|${agentDir}|${stopAt ?? ""}`;
   if (!validateAll) {
     const cached = groupsCache.get(key);
@@ -819,6 +752,13 @@ export async function memoryGroupsAsync(
     );
     const filtered = groups.filter((group) => group.items.length > 0);
     groupsCache.set(key, { generation: cacheGeneration, groups: filtered });
+    lastGroups = {
+      cwd,
+      agentDir,
+      stopAt: stopAt ?? "",
+      generation: cacheGeneration,
+      groups: filtered,
+    };
     return filtered;
   } finally {
     if (validateAll) {
@@ -832,9 +772,87 @@ function levelLabel(level: MemoryLevel): string {
   return level === "global" ? "Global" : level === "project" ? "Project" : "Parent";
 }
 
+interface FocusPosting {
+  index: number;
+  weight: number;
+}
+
+interface FocusIndex {
+  items: MemoryItem[];
+  postings: Map<string, FocusPosting[]>;
+}
+
+const focusIndexByGroups = new WeakMap<MemoryGroup[], FocusIndex>();
+
+function focusIndexFor(groups: MemoryGroup[]): FocusIndex {
+  const cached = focusIndexByGroups.get(groups);
+  if (cached) return cached;
+  const items: MemoryItem[] = [];
+  const postings = new Map<string, FocusPosting[]>();
+  for (const group of groups) {
+    for (const item of group.items) {
+      const index = items.length;
+      items.push(item);
+      const cachedItem = fileCache.get(join(group.dir, item.file));
+      const tokens =
+        (item as ItemWithTokens)[ITEM_TOKENS] ?? cachedItem?.tokens ?? tokensForItem(item);
+      const add = (map: Map<string, FocusPosting[]>, set: Set<string>, weight: number) => {
+        for (const token of set) {
+          const posting: FocusPosting = { index, weight };
+          const list = map.get(token);
+          if (list) list.push(posting);
+          else map.set(token, [posting]);
+        }
+      };
+      add(postings, tokens.name, 2);
+      add(postings, tokens.description, 1);
+      add(postings, tokens.file, 1);
+    }
+  }
+  const focusIndex: FocusIndex = { items, postings };
+  focusIndexByGroups.set(groups, focusIndex);
+  return focusIndex;
+}
+
+/** Up to six file names whose name/description/filename overlaps the prompt. */
+export function focusNames(groups: MemoryGroup[], prompt: string, limit = FOCUS_MAX): string[] {
+  if (!prompt) return [];
+  const promptTokens = expandFocusTokens(tokenize(prompt));
+  if (promptTokens.size === 0) return [];
+  const index = focusIndexFor(groups);
+  const scores = new Map<number, number>();
+  for (const token of promptTokens.keys()) {
+    for (const posting of index.postings.get(token) ?? []) {
+      scores.set(posting.index, (scores.get(posting.index) ?? 0) + posting.weight);
+    }
+  }
+  const ranked: Array<{ file: string; score: number }> = [];
+  for (const [itemIndex, score] of scores) {
+    if (score < FOCUS_MIN_SCORE) continue;
+    const item = index.items[itemIndex];
+    if (item) ranked.push({ file: item.file, score });
+  }
+  ranked.sort((a, b) => b.score - a.score || a.file.localeCompare(b.file));
+  const files: string[] = [];
+  for (const entry of ranked) {
+    if (files.includes(entry.file)) continue;
+    files.push(entry.file);
+    if (files.length >= limit) break;
+  }
+  return files;
+}
+
 export function indexFilePath(cwd: string, agentDir = getAgentDir()): string {
-  const hash = createHash("sha1").update(resolve(cwd)).digest("hex").slice(0, 12);
-  return join(agentDir, "cache", "pi-memory", `${hash}.md`).replace(/\\/g, "/");
+  // A short stable hash of the canonical cwd; no crypto dependency needed.
+  let hash = 0x811c9dc5;
+  for (const char of resolve(cwd)) {
+    hash ^= char.charCodeAt(0);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return join(agentDir, "cache", "pi-memory", `${hash.toString(16).padStart(8, "0")}.md`).replace(
+    /\\/g,
+    "/",
+  );
 }
 
 function buildIndexFileContent(groups: MemoryGroup[]): string {
@@ -892,61 +910,157 @@ export function ensureIndexFile(
   return path;
 }
 
+// Prefixed to a redirected read so the model sees where the file really lives.
+const READ_NOTE = "[pi-memory] actual file: ";
+
+// Windows paths are case-insensitive: fold them so a lower-case drive letter still matches.
+const foldCase = (value: string): string =>
+  process.platform === "win32" ? value.toLowerCase() : value;
+
+function slashPath(path: string): string {
+  return path.replaceAll("\\", "/").replace(/\/+$/, "");
+}
+
+/** True when the path sits inside the folder that holds the generated index. */
+function insideIndexCache(path: string, cwd: string, agentDir: string): boolean {
+  const cacheDir = `${dirname(indexFilePath(cwd, agentDir)).replace(/\\/g, "/")}/`;
+  return foldCase(path).startsWith(foldCase(cacheDir));
+}
+
+/** The one memory file carrying this name, or null when there is none or several. */
+function uniqueMemoryFile(name: string, groups: MemoryGroup[]): string | null {
+  const hits = new Set<string>();
+  for (const group of groups) {
+    for (const item of group.items) {
+      if (foldCase(item.file) === foldCase(name)) hits.add(join(group.dir, item.file));
+    }
+  }
+  const [file] = hits;
+  return hits.size === 1 && file !== undefined ? file : null;
+}
+
+/**
+ * The memory file for a read addressed next to the index file. Models often try
+ * `<index folder>/<name>.md`, where nothing exists, and lose a round trip to the
+ * error. Only a name that matches exactly one memory qualifies.
+ */
+export function repairReadPath(path: string, cwd: string, agentDir = getAgentDir()): string | null {
+  const slashed = slashPath(path);
+  const name = slashed.slice(slashed.lastIndexOf("/") + 1);
+  // The scan accepts any case of the extension, so accept the same here.
+  if (!name.toLowerCase().endsWith(".md") || !insideIndexCache(slashed, cwd, agentDir)) return null;
+  // Whatever really exists there (the index itself) is read as asked.
+  if (existsSync(path)) return null;
+  const file = uniqueMemoryFile(name, memoryGroups(cwd));
+  return file !== null && existsSync(file) ? file : null;
+}
+
+/**
+ * Why a write into the index cache is refused, or null for any other path. The
+ * message names the memory the model most likely meant, so it can retry at once.
+ */
+export function cacheWriteRefusal(
+  path: string,
+  cwd: string,
+  agentDir = getAgentDir(),
+): string | null {
+  const slashed = slashPath(path);
+  if (!insideIndexCache(slashed, cwd, agentDir)) return null;
+  const groups = memoryGroups(cwd);
+  const file = uniqueMemoryFile(slashed.slice(slashed.lastIndexOf("/") + 1), groups);
+  const dirs = [...new Set(groups.map((group) => group.dir.replace(/\\/g, "/")))];
+  const where =
+    file !== null
+      ? ` That memory is stored at "${file.replace(/\\/g, "/")}" — write the change to that path.`
+      : dirs.length > 0
+        ? ` Memory files live in: ${dirs.join(", ")}.`
+        : "";
+  return `pi-memory: "${slashed}" is the generated index cache, not a memory file; nothing was written there.${where}`;
+}
+
 function buildMemorySection(
   cwd: string,
   groups: MemoryGroup[],
-  prompt: string,
   agentDir: string,
+  stopAt?: string,
 ): string {
-  if (groups.length === 0) return NO_FILES;
-  const total = groups.reduce((sum, group) => sum + group.items.length, 0);
-  if (total <= FULL_INDEX_MAX) {
-    const marked = new Set(selectFocus(groups, prompt).map((item) => `${item.dir}|${item.file}`));
-    const parts = [INSTRUCTIONS];
-    for (const group of groups) {
-      parts.push(`${levelLabel(group.level)} (${group.dir.replace(/\\/g, "/")}):`);
-      for (const item of group.items) {
-        const star = marked.has(`${group.dir}|${item.file}`) ? "★ " : "";
-        parts.push(`- ${star}${item.name} — ${item.description} (${item.file})`);
-      }
-    }
-    return parts.join("\n");
-  }
-  const key = `${cwd}|${agentDir}`;
+  const key = `${cwd}|${agentDir}|${stopAt ?? ""}`;
   const cached = sectionCache.get(key);
   if (cached && cached.generation === cacheGeneration) return cached.text;
-  const path = ensureIndexFile(cwd, groups, agentDir);
-  const text = `${INSTRUCTIONS}\nMemory: ${total} files across ${groups.length} folders. Full index: ${path}. Read it when a task may depend on prior knowledge.`;
+
+  let text: string;
+  if (groups.length === 0) {
+    text = NO_FILES;
+  } else {
+    const total = groups.reduce((sum, group) => sum + group.items.length, 0);
+    if (total <= FULL_INDEX_MAX) {
+      const parts = [INSTRUCTIONS];
+      for (const group of groups) {
+        parts.push(`${levelLabel(group.level)} (${group.dir.replace(/\\/g, "/")}):`);
+        for (const item of group.items) {
+          parts.push(`- ${item.name} — ${item.description} (${item.file})`);
+        }
+      }
+      text = parts.join("\n");
+    } else {
+      const path = ensureIndexFile(cwd, groups, agentDir);
+      text = `Memory: ${total} files. Index: ${path}. Read when relevant; write pi-memory/<name>.md (name/description).`;
+    }
+  }
   sectionCache.set(key, { generation: cacheGeneration, text });
+  lastSection = { cwd, agentDir, stopAt: stopAt ?? "", generation: cacheGeneration, text };
   return text;
 }
 
-function buildMemoryFocus(groups: MemoryGroup[], prompt: string): string {
-  const focus = selectFocus(groups, prompt);
-  if (focus.length === 0) return "";
-  const total = groups.reduce((sum, group) => sum + group.items.length, 0);
-  if (total <= FULL_INDEX_MAX) {
-    return `Memory focus (★): ${focus.map((item) => item.file).join(", ")}`;
+function sectionKey(cwd: string, agentDir: string, stopAt?: string): string {
+  return `${cwd}|${agentDir}|${stopAt ?? ""}`;
+}
+
+function validationDue(): boolean {
+  return Date.now() - lastValidationAt >= VALIDATION_INTERVAL_MS;
+}
+
+function agentDirCached(): string {
+  return cachedAgentDir ?? (cachedAgentDir = getAgentDir());
+}
+
+function tryLastSection(cwd: string, agentDir: string, stopAt?: string): string | undefined {
+  if (!lastSection || validationDue()) return undefined;
+  if (
+    lastSection.generation === cacheGeneration &&
+    lastSection.cwd === cwd &&
+    lastSection.agentDir === agentDir &&
+    lastSection.stopAt === (stopAt ?? "")
+  ) {
+    return lastSection.text;
   }
-  return `Memory focus (★): ${focus
-    .map((item) => `${item.file} — ${item.name}: ${item.description}`)
-    .join("; ")}`;
+  return undefined;
+}
+
+function tryLastGroups(cwd: string, agentDir: string, stopAt?: string): MemoryGroup[] | undefined {
+  if (!lastGroups || validationDue()) return undefined;
+  if (
+    lastGroups.generation === cacheGeneration &&
+    lastGroups.cwd === cwd &&
+    lastGroups.agentDir === agentDir &&
+    lastGroups.stopAt === (stopAt ?? "")
+  ) {
+    return lastGroups.groups;
+  }
+  return undefined;
 }
 
 export function memorySection(cwd: string, options: MemorySectionOptions = {}): string {
-  const agentDir = options.agentDir ?? getAgentDir();
+  const agentDir = options.agentDir ?? agentDirCached();
+  const fast = tryLastSection(cwd, agentDir, options.stopAt);
+  if (fast !== undefined) return fast;
+  const key = sectionKey(cwd, agentDir, options.stopAt);
+  if (!validationDue()) {
+    const cached = sectionCache.get(key);
+    if (cached && cached.generation === cacheGeneration) return cached.text;
+  }
   const groups = memoryGroups(cwd, agentDir, options.stopAt);
-  return buildMemorySection(cwd, groups, options.prompt ?? "", agentDir);
-}
-
-export function memoryFocusSection(
-  cwd: string,
-  prompt: string,
-  options: Omit<MemorySectionOptions, "prompt"> = {},
-): string {
-  const agentDir = options.agentDir ?? getAgentDir();
-  const groups = memoryGroups(cwd, agentDir, options.stopAt);
-  return buildMemoryFocus(groups, prompt);
+  return buildMemorySection(cwd, groups, agentDir, options.stopAt);
 }
 
 interface EntryGroup {
@@ -955,42 +1069,55 @@ interface EntryGroup {
   files: string[];
 }
 
-function lastUserPrompt(ctx: { sessionManager: { getEntries(): unknown[] } }): string {
-  try {
-    const entries = ctx.sessionManager.getEntries() as Array<Record<string, any>>;
-    for (let i = entries.length - 1; i >= 0; i -= 1) {
-      const entry = entries[i];
-      if (entry?.type !== "message") continue;
-      const message = entry.message as Record<string, any> | undefined;
-      if (message?.role !== "user") continue;
-      const content = message.content;
-      if (typeof content === "string") return content;
-      if (Array.isArray(content)) {
-        return content
-          .filter((block) => block?.type === "text")
-          .map((block) => String(block.text ?? ""))
-          .join("\n");
-      }
-    }
-  } catch {
-    // Session unavailable: no prompt to preview.
-  }
-  return "";
-}
-
 export default function workspaceMemory(pi: ExtensionAPI) {
   pi.on("before_agent_start", async (event, ctx) => {
     const options = event.systemPromptOptions;
     if (!options) return;
     const prompt = event.messageType === "user" ? (event.prompt ?? "") : "";
     const groups = await memoryGroupsAsync(ctx.cwd);
-    options.sections.memory = buildMemorySection(ctx.cwd, groups, prompt, getAgentDir());
-    const focus = buildMemoryFocus(groups, prompt);
-    if (focus) {
-      options.sections.memory_focus = focus;
+    options.sections.memory = buildMemorySection(ctx.cwd, groups, getAgentDir());
+    const focus = focusNames(groups, prompt);
+    if (focus.length > 0) {
+      options.sections.memory_focus = `Focus: ${focus.join(", ")}`;
     } else {
       delete options.sections.memory_focus;
     }
+  });
+
+  // Reads redirected to a real memory file, by tool call id: the result then
+  // names that file, so the model's next edit does not aim next to the index.
+  const redirectedReads = new Map<string, string>();
+
+  pi.on("tool_call", (event, ctx) => {
+    if (isToolCallEventType("read", event)) {
+      const file = repairReadPath(event.input.path, ctx.cwd);
+      if (file === null) return;
+      event.input.path = file;
+      redirectedReads.set(event.toolCallId, file);
+      return;
+    }
+    if (isToolCallEventType("write", event) || isToolCallEventType("edit", event)) {
+      const reason = cacheWriteRefusal(event.input.path, ctx.cwd);
+      if (reason !== null) return { block: true, reason };
+    }
+  });
+
+  pi.on("tool_result", (event) => {
+    if (!isReadToolResult(event)) return;
+    const file = redirectedReads.get(event.toolCallId);
+    if (file === undefined) return;
+    redirectedReads.delete(event.toolCallId);
+    if (event.isError) return;
+    const note = `${READ_NOTE}${file.replace(/\\/g, "/")}\n`;
+    return {
+      content: event.content.map((part) =>
+        part.type === "text" ? { ...part, text: note + part.text } : part,
+      ),
+      // Returning content without structuredContent would drop the latter.
+      ...(typeof event.structuredContent === "string"
+        ? { structuredContent: note + event.structuredContent }
+        : {}),
+    };
   });
 
   pi.registerEntryRenderer(ENTRY_TYPE, (entry, { expanded }, theme) => {
@@ -1047,8 +1174,7 @@ export default function workspaceMemory(pi: ExtensionAPI) {
   });
 
   pi.registerCommand("memory", {
-    description:
-      "Preview the memory section the model sees (★ = related to the last request); /memory list shows file paths",
+    description: "Preview the memory menu the model sees; /memory list shows file paths",
     handler: async (args, ctx) => {
       const groups = await memoryGroupsAsync(ctx.cwd);
       if (groups.length === 0) {
@@ -1066,12 +1192,9 @@ export default function workspaceMemory(pi: ExtensionAPI) {
         ctx.ui.notify(lines.join("\n"), "info");
         return;
       }
-      const query = args.trim() && args.trim() !== "show" ? args.trim() : lastUserPrompt(ctx);
-      const parts = [
-        buildMemorySection(ctx.cwd, groups, query, getAgentDir()),
-        buildMemoryFocus(groups, query),
-      ];
-      pi.appendEntry(PREVIEW_TYPE, { text: parts.filter((part) => part.length > 0).join("\n\n") });
+      pi.appendEntry(PREVIEW_TYPE, {
+        text: buildMemorySection(ctx.cwd, groups, getAgentDir()),
+      });
     },
   });
 }

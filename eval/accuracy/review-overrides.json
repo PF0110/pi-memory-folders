@@ -1,0 +1,30 @@
+{
+  "full-r1-q23-B": {
+    "correct": false,
+    "note": "B arm made no tool call and answered 不知道; reruns r1/r2 both read monitoring.md and answered correctly."
+  },
+  "rerun-r2-q18-B": {
+    "correct": false,
+    "note": "B arm answered 不知道 without reading; full and rerun r1 both answered 73 correctly."
+  },
+  "rerun-r1-q13-W": {
+    "correct": false,
+    "note": "Infrastructure timeout (120s) after reading docker.md; full and rerun r2 answered correctly."
+  },
+  "full-r1-q18-N": {
+    "correct": false,
+    "note": "N arm guessed 512 from unrelated pi/openai docs; wrong, no corpus leak."
+  },
+  "full-r1-q22-N": {
+    "correct": false,
+    "note": "N arm guessed generic traceparent; wrong, no corpus leak."
+  },
+  "rerun-r1-q08-N": {
+    "correct": false,
+    "note": "N arm guessed common /api/v1 prefix; wrong."
+  },
+  "rerun-r2-q32-N": {
+    "correct": false,
+    "note": "N arm guessed default Postgres port 5432; wrong (memory conflict question)."
+  }
+}

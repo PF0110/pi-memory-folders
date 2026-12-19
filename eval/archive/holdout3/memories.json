@@ -1,0 +1,602 @@
+[
+  {
+    "file": "mcu-main-h743vi.md",
+    "name": "主控型号与封装",
+    "description": "项目主控统一用 STM32H743VIT6（LQFP100），改板或选型时先核对封装和 Flash 容量。",
+    "body": "H743VIT6 提供 2MB Flash、1MB RAM，主频最高 480MHz，现有固件按此资源配置链接脚本。若评估 H750 或更小封装，需要重新核对 Flash 容量和外设引脚。"
+  },
+  {
+    "file": "mcu-h750-cost-down.md",
+    "name": "H750 降本备选",
+    "description": "H750VBT6 是降本备选，Flash 只有 128KB，采用前必须外挂 QSPI 或大幅裁剪固件。",
+    "body": "H750 与 H743 引脚基本兼容，但 Flash 容量差距很大，OTA 双区方案基本不可行。成本评审时要把外挂 Flash 的 BOM 一起算进去。"
+  },
+  {
+    "file": "board-rev-a-vs-rev-b.md",
+    "name": "板卡版本差异",
+    "description": "现有 Rev A 试产板和 Rev B 量产板两版硬件，固件用 BOARD_REV 宏区分差异。",
+    "body": "Rev B 修正了 LoRa 复位电路和 ADC 基准，但 UART2 的 TX/RX 仍与 Rev A 相反。编译时通过 BOARD_REV 宏选择对应配置。"
+  },
+  {
+    "file": "board-rev-b-errata.md",
+    "name": "Rev B 硬件勘误",
+    "description": "Rev B 的 LoRa DIO1 缺少外部上拉，软件必须开内部上拉，否则收发中断会丢。",
+    "body": "该问题已在原理图评审记录中确认，下一版硬件会加 10k 外部上拉。当前固件在 radio_init 里对 DIO1 配置 GPIO_PULLUP。"
+  },
+  {
+    "file": "clock-tree-480mhz.md",
+    "name": "系统时钟树",
+    "description": "系统时钟为 25MHz HSE 经 PLL1 到 480MHz，AHB 240MHz，APB1/APB2 各 120MHz。",
+    "body": "PLL1 的 M=5、N=192、P=2，配置集中在 SystemClock_Config。改时钟前先确认 Flash latency 和外设时钟上限，APB 定时器时钟是总线时钟的两倍。"
+  },
+  {
+    "file": "hse-crystal-25mhz.md",
+    "name": "外部晶振选型",
+    "description": "主晶振是 25MHz、10ppm、8pF 负载电容的贴片晶振，换品牌时要复核负载匹配。",
+    "body": "晶振布局靠近 OSC_IN/OSC_OUT，走线包地。若起振失败，先看 HSE ready 超时标志再查焊接和负载电容。"
+  },
+  {
+    "file": "pll2-adc-clock.md",
+    "name": "PLL2 与 ADC 时钟",
+    "description": "PLL2 给 ADC 和 SPI 供时钟，ADC 内核时钟固定 75MHz，改动时同步检查采样时间。",
+    "body": "PLL2 的 P 输出供 ADC，Q 输出给 SPI4/5。ADC 时钟超过 75MHz 会降精度，手册标注的最大值不要踩线。"
+  },
+  {
+    "file": "lse-rtc-clock.md",
+    "name": "RTC 时钟源",
+    "description": "RTC 使用 32.768kHz LSE，并由 VBAT 维持，时间戳和低功耗唤醒都依赖它。",
+    "body": "LSE 驱动能力设为中等，启动超时给到 5 秒。若 LSE 不起振，RTC 会回退到 LSI，时间精度明显变差。"
+  },
+  {
+    "file": "hsi-fallback.md",
+    "name": "HSE 失败回退",
+    "description": "HSE 启动失败时回退到 HSI 64MHz，并记录告警，保证现场仍能采集和上报。",
+    "body": "回退逻辑放在时钟初始化里，超时时间 200ms。HSI 下 LoRa 和 USB 功能受限，设备仍保持基本采集和上报。"
+  },
+  {
+    "file": "pinmap-ospi-flash.md",
+    "name": "外部 Flash 引脚",
+    "description": "外部 QSPI Flash 接 OCTOSPI1，PB2/PB6/PB10 等引脚已固定，改板前先看引脚表。",
+    "body": "OCTOSPI1 使用 4 线模式，时钟 100MHz。板上有 0 欧电阻可选片选，调试时注意确认 CS 实际接到哪一路。"
+  },
+  {
+    "file": "pinmap-uart.md",
+    "name": "串口引脚分配",
+    "description": "调试串口用 USART1（PA9/PA10），业务串口用 UART4（PC10/PC11），用途不要混。",
+    "body": "USART1 接板载 USB 转串口，波特率 115200。UART4 接外部设备，默认 9600 8N1，可在配置区修改。"
+  },
+  {
+    "file": "pinmap-fdcan.md",
+    "name": "CAN 引脚与收发器",
+    "description": "FDCAN1 用 PB8/PB9 加外部收发器，经典 CAN 500kbps，终端电阻由跳线选择。",
+    "body": "PB8 为 RX、PB9 为 TX，收发器 EN 由 PC13 控制。台架测试时记得确认 120 欧终端电阻是否接入。"
+  },
+  {
+    "file": "pinmap-adc.md",
+    "name": "ADC 通道映射",
+    "description": "ADC1 采电池电压和电机电流，ADC3 采 NTC 与压力，通道号固定在 board_adc.h。",
+    "body": "电池电压走 PA0，经 1:10 分压；电机电流走 PA1，采样电阻 5mR。NTC 在 PC0，压力在 PC1，改板时同步更新枚举。"
+  },
+  {
+    "file": "pinmap-lora.md",
+    "name": "LoRa 模块引脚",
+    "description": "SX1262 走 SPI1，NSS=PA4、BUSY=PA5、DIO1=PB0、RESET=PB1，模式 0。",
+    "body": "SPI1 时钟 8MHz，模式 0。BUSY 必须等低电平后再发命令，DIO1 用外部中断上升沿触发。"
+  },
+  {
+    "file": "pinmap-i2c-sensors.md",
+    "name": "I2C 传感器总线",
+    "description": "I2C1（PB6/PB7）挂温湿度传感器和 EEPROM，地址 0x44 与 0x50，上拉 4.7k。",
+    "body": "I2C 速率 100kHz，长线时降到 50kHz。传感器热插拔容易锁死总线，初始化前先做一次总线恢复。"
+  },
+  {
+    "file": "pinmap-pwm-valve.md",
+    "name": "阀门 PWM 引脚",
+    "description": "阀门电机由 TIM1 CH1/CH2 驱动，PA8/PA9 互补 PWM，频率 20kHz，死区 500ns。",
+    "body": "占空比经 PID 输出限幅到 5%–95%。互补输出必须确认刹车引脚状态，否则上电可能直通。"
+  },
+  {
+    "file": "gpio-board-header.md",
+    "name": "板级 GPIO 命名",
+    "description": "板级引脚统一定义在 board_pins.h，业务代码不直接写 GPIOx 和引脚号。",
+    "body": "例如 BOARD_LORA_NSS、BOARD_VALVE_PWM，换板时只改这一个头文件。新增引脚先加定义再改初始化表。"
+  },
+  {
+    "file": "hal-vs-ll-convention.md",
+    "name": "HAL 与 LL 分工",
+    "description": "外设初始化和低频控制用 HAL，采样、PWM、DMA 等热路径用 LL，兼顾效率与时序。",
+    "body": "HAL 句柄只在一处初始化，LL 操作直接引用外设实例。混用时注意 HAL 状态机，不要在 HAL 传输中途插 LL 寄存器操作。"
+  },
+  {
+    "file": "hal-msp-files.md",
+    "name": "HAL MSP files",
+    "description": "HAL MSP callbacks live in stm32h7xx_hal_msp.c; keep all pin and clock setup in one place.",
+    "body": "Board-specific pin and clock enables are grouped by peripheral in that file. If you add a peripheral, add its MSP block there and keep the init order consistent."
+  },
+  {
+    "file": "register-access-policy.md",
+    "name": "寄存器访问原则",
+    "description": "除时序敏感场景外不直接写寄存器，必须直接操作时要注释原因和手册章节。",
+    "body": "曾因直接改 TIM 寄存器导致 HAL 状态不一致，之后统一走 LL 或 HAL。临时寄存器操作要标记 TODO 并在评审时讨论。"
+  },
+  {
+    "file": "dma-channel-allocation.md",
+    "name": "DMA 通道分配",
+    "description": "DMA1 给串口和 SPI，DMA2 给 ADC 与 DAC，DMAC 留给外部存储，分配表在 dma_map.md。",
+    "body": "每个通道的请求映射按参考手册分配，避免两个外设抢同一通道。新增 DMA 外设前先查空闲通道和中断向量。"
+  },
+  {
+    "file": "dma-cache-coherency.md",
+    "name": "DMA and D-cache",
+    "description": "DMA buffers are cache-line aligned and cleaned around transfers, or the H7 D-cache serves stale data.",
+    "body": "Use SCB_CleanDCache_by_Addr before transmit and SCB_InvalidateDCache_by_Addr after receive. Place buffers in a non-cacheable section when the copy overhead is unacceptable."
+  },
+  {
+    "file": "nvic-priority-table.md",
+    "name": "中断优先级表",
+    "description": "中断优先级按安全等级划分：看门狗和故障最高，通信其次，采样最低，见 irq_priority.h。",
+    "body": "FreeRTOS 使用 4 位优先级，configMAX_SYSCALL_INTERRUPT_PRIORITY 设为 5。任何调用 FreeRTOS API 的中断优先级数值不得低于 5。"
+  },
+  {
+    "file": "freertos-task-list.md",
+    "name": "FreeRTOS 任务清单",
+    "description": "现有采集、通信、控制、日志四个任务，优先级从高到低为控制、采集、通信、日志。",
+    "body": "控制任务 1kHz，采集 100Hz，通信事件驱动，日志低优先级。任务名和优先级集中定义在 app_tasks.h，方便 trace 工具识别。"
+  },
+  {
+    "file": "freertos-stack-sizes.md",
+    "name": "任务栈大小",
+    "description": "控制任务栈 1024 字，采集 768 字，通信 1536 字，日志 512 字，已开栈溢出检查。",
+    "body": "通信任务因为要组 LoRa 包和 JSON，栈给得最大。增加局部大数组前先量 uxTaskGetStackHighWaterMark，不要凭感觉加。"
+  },
+  {
+    "file": "freertos-queues.md",
+    "name": "任务间队列",
+    "description": "采集任务通过 sensor_queue 把样本送给控制任务，深度 16，元素为固定结构体。",
+    "body": "队列使用 xQueueSend 带 10ms 超时，满时丢弃最旧样本并计数。跨任务不要传指针，统一传值避免生命周期问题。"
+  },
+  {
+    "file": "freertos-software-timers.md",
+    "name": "软件定时器",
+    "description": "心跳灯、通信超时和周期采集用 FreeRTOS 软件定时器，定时器任务栈 512 字。",
+    "body": "软件定时器回调里只做标志置位，不执行阻塞操作。需要精确时序的脉冲仍用硬件定时器。"
+  },
+  {
+    "file": "freertos-idle-hook.md",
+    "name": "空闲钩子与低功耗",
+    "description": "空闲钩子里进入 WFI 并关闭未用外设时钟，调试时可编译开关关掉，避免 SWD 掉线。",
+    "body": "使用 __WFI 前确认没有待处理中断，否则会反复唤醒。低功耗调试时把 idle hook 编译开关关掉，避免 SWD 连接断开。"
+  },
+  {
+    "file": "freertos-heap-scheme.md",
+    "name": "堆内存方案",
+    "description": "FreeRTOS 使用 heap_4，总堆 64KB 放在 AXI SRAM，任务创建失败直接进错误处理。",
+    "body": "heap_4 支持碎片合并，适合长期运行。若要放外部 SDRAM 需改 heap_5 并注册多个内存区。"
+  },
+  {
+    "file": "bootloader-memory-map.md",
+    "name": "Bootloader memory map",
+    "description": "Bootloader takes 0x08000000-0x0801FFFF, app starts at 0x08020000, OTA staging sits in external QSPI flash.",
+    "body": "The bootloader validates the image header and CRC before jumping. Never change the application offset without updating both the linker script and the bootloader config."
+  },
+  {
+    "file": "ota-flow.md",
+    "name": "OTA 升级流程",
+    "description": "OTA 通过 LoRa 分片下到外部 Flash，校验后置切换标志，重启由 bootloader 搬运。",
+    "body": "每片 192 字节，带序号和 CRC16，支持断点续传。升级期间关闭看门狗以外的所有非必要任务。"
+  },
+  {
+    "file": "flash-partition.md",
+    "name": "内部 Flash 分区",
+    "description": "内部 Flash 分 bootloader、应用和参数区，参数区双备份，升级恢复都按这张表。",
+    "body": "应用区 768KB，参数区两个 64KB 扇区交替写。擦除前先确认当前运行区，避免把正在执行的代码擦掉。"
+  },
+  {
+    "file": "linker-script-layout.md",
+    "name": "链接脚本布局",
+    "description": "链接脚本按 DTCM/AXI SRAM 分区放置向量表、代码、栈和 DMA 缓冲，段有固定用途。",
+    "body": "DTCM 放栈和中断频繁数据，AXI SRAM 放主堆和以太网缓冲。新增段时同步检查 MPU 配置和启动文件。"
+  },
+  {
+    "file": "option-bytes-bank-swap.md",
+    "name": "Option bytes 与 Bank 切换",
+    "description": "量产板用双 Bank 配置，OTA 后改 option bytes 切启动 Bank，操作前备份原始值。",
+    "body": "改 option bytes 有全片擦除风险，产线用脚本统一处理。调试时不要随手在 CubeProgrammer 里点应用。"
+  },
+  {
+    "file": "flashing-workflow.md",
+    "name": "烧录流程",
+    "description": "研发用 ST-Link 经 SWD 烧录，产线用脱机烧录器，固件包统一 hex 加版本号命名。",
+    "body": "烧录前确认目标电压和复位方式，批量时先烧三片做首件确认。烧录记录写入工单，方便追溯。"
+  },
+  {
+    "file": "openocd-swd-config.md",
+    "name": "OpenOCD SWD setup",
+    "description": "OpenOCD uses SWD at 4MHz with an ST-Link; srst_only and connect_assert_srst give reliable attach.",
+    "body": "The H7 needs a connect-under-reset sequence when the application disables the debug pins. Keep board configs in openocd/boards/ and select them with the CMake preset."
+  },
+  {
+    "file": "power-modes.md",
+    "name": "低功耗模式",
+    "description": "待机用 Stop2，电流约 30uA；需要 LoRa 唤醒时用 Stop1，两者唤醒源不同。",
+    "body": "进入 Stop 前把 GPIO 设为模拟输入，退出后重新初始化时钟和外设。RTC 和 LPTIM 可以留在运行状态作为唤醒源。"
+  },
+  {
+    "file": "brownout-reset.md",
+    "name": "欠压复位",
+    "description": "BOR 设为 Level 2（约 2.4V），电池低电压会触发复位，日志要区分上电和欠压复位。",
+    "body": "启动时读 RCC_CSR 判断复位原因，欠压事件单独计数。若现场频繁欠压，先检查电池内阻和负载瞬态。"
+  },
+  {
+    "file": "battery-monitor.md",
+    "name": "电池电压监测",
+    "description": "电池电压经 1:10 分压进 ADC1，16 次平均，低于 3.4V 报低电量，3.1V 关机。",
+    "body": "分压电阻 100k/10k，并联 100nF 滤波。ADC 读数要按实测校准系数修正，不能只看理论分压比。"
+  },
+  {
+    "file": "lora-sx1262-driver.md",
+    "name": "SX1262 驱动结构",
+    "description": "LoRa 芯片为 SX1262，驱动基于官方参考裁剪，收发状态机封装在 radio.c。",
+    "body": "发送前查询 BUSY 并配置 PA 和频点，发送完成由 DIO1 中断通知。驱动不直接操作业务逻辑，只提供事件回调。"
+  },
+  {
+    "file": "lora-frequency-plan.md",
+    "name": "LoRa 频点规划",
+    "description": "国内版用 CN470 默认 470.3MHz，出口版用 EU868，频点和功率由配置区决定。",
+    "body": "频点表和功率表分开存放，产测时按销售区域写入。改频点后必须重新做频谱和占空比检查。"
+  },
+  {
+    "file": "lora-duty-cycle.md",
+    "name": "LoRa 占空比限制",
+    "description": "EU868 版本必须遵守 1% 占空比，radio 层用令牌桶限流，测试时不要绕过。",
+    "body": "限流参数按子频段配置，超限时消息排队而不是丢弃。认证测试会检查连续发送行为，别为省事关掉。"
+  },
+  {
+    "file": "lora-link-budget.md",
+    "name": "LoRa 链路预算",
+    "description": "LoRa 链路按 SF9/125kHz 估算约 150dB，距离不够时优先调扩频因子而不是加功率。",
+    "body": "每提高一档 SF 约多 2.5dB 灵敏度但速率减半。发射功率上限受法规限制，调试时记录 RSSI 和 SNR 便于对比。"
+  },
+  {
+    "file": "sensor-bme280.md",
+    "name": "BME280 环境传感器",
+    "description": "BME280 通过 I2C 读温湿度和气压，上电读校准系数，测量周期 1 秒。",
+    "body": "芯片 ID 为 0x60，读不到时先查地址和上拉。数据补偿用官方公式，浮点版本足够，别重复造轮子。"
+  },
+  {
+    "file": "sensor-sht45.md",
+    "name": "SHT45 温湿度传感器",
+    "description": "SHT45 用于高精度温度测量，必须校验 CRC，异常读数丢弃该样本而不是直接报错。",
+    "body": "转换时间约 8ms，读取前先发测量命令。传感器带加热器，结露时短暂开启去凝露，平时保持关闭。"
+  },
+  {
+    "file": "sensor-pressure-4-20ma.md",
+    "name": "4–20mA 压力变送器",
+    "description": "压力变送器输出 4–20mA，经 150 欧采样电阻转电压送 ADC，量程 0–1.6MPa。",
+    "body": "采样电阻精度 0.1%，走线远离电机电源。零点漂移在开机时自动采样一次并记录偏移。"
+  },
+  {
+    "file": "adc-calibration.md",
+    "name": "ADC 自校准",
+    "description": "每次上电先做 ADC 自校准，再采内部参考电压算实际 VDDA，低压时修正采样值。",
+    "body": "校准前确保 ADC 时钟稳定，校准失败重试三次后报错。内部参考电压出厂值有分散性，产测时逐板记录。"
+  },
+  {
+    "file": "adc-dma-sampling.md",
+    "name": "ADC DMA 采样",
+    "description": "ADC 用 DMA 循环模式采 8 个通道，半满和全满中断各处理一半缓冲区。",
+    "body": "采样率 10kHz，缓冲区 64 点。DMA 缓冲放在非缓存区，处理时先做滤波再入队。"
+  },
+  {
+    "file": "valve-control.md",
+    "name": "阀门控制逻辑",
+    "description": "阀门是直流电机加限位开关，控制任务按目标开度做 PID，堵转 2 秒断电报故障。",
+    "body": "开度反馈来自电位器，经 ADC 滤波后使用。限位开关触发时强制清零积分项，防止反向冲击。"
+  },
+  {
+    "file": "motor-driver-drv8871.md",
+    "name": "DRV8871 motor driver",
+    "description": "The valve motor runs on a DRV8871 via IN1/IN2 PWM; current limit is set by the sense resistor.",
+    "body": "The fault pin goes to an EXTI input, and a low level means overcurrent or overtemperature. Stop the PWM first, then clear the fault after a 100ms cool-down."
+  },
+  {
+    "file": "pwm-timer-sync.md",
+    "name": "定时器同步",
+    "description": "TIM1 与 TIM8 需要同步输出时用主从触发，TRGO 选更新事件，保证两路 PWM 同相。",
+    "body": "同步前先配置好两个定时器的预分频和 ARR，再启动主定时器。相位差用示波器实测确认，不要只信配置。"
+  },
+  {
+    "file": "encoder-quadrature.md",
+    "name": "编码器接口",
+    "description": "电机编码器接 TIM3 编码器模式，四倍频计数，溢出中断累加高位得到 32 位位置。",
+    "body": "计数方向与电机正转定义一致，安装反了在配置里取反。上电后先做一次零位校准。"
+  },
+  {
+    "file": "fdcan-config.md",
+    "name": "FDCAN 配置",
+    "description": "FDCAN1 用经典 CAN 500kbps，采样点 87.5%，验收滤波器只放行本机相关 ID。",
+    "body": "发送用三个邮箱轮询，接收用 FIFO0 中断。总线关闭时自动恢复，恢复次数记录到诊断区。"
+  },
+  {
+    "file": "can-protocol-ids.md",
+    "name": "CAN 报文 ID 规划",
+    "description": "CAN ID 按功能划分：0x100 段状态上报，0x200 段控制命令，0x700 段诊断。",
+    "body": "多字节字段统一小端，周期报文 100ms，事件报文立即发送。新增 ID 先在协议表登记，避免冲突。"
+  },
+  {
+    "file": "uart-debug-console.md",
+    "name": "调试命令行",
+    "description": "USART1 提供简单命令行，可查版本、读写参数和触发自检，正式固件默认关闭写操作。",
+    "body": "命令解析不阻塞主循环，输入行缓冲 128 字节。量产固件通过配置位关闭命令行写操作，只留只读查询。"
+  },
+  {
+    "file": "spi-bus-sharing.md",
+    "name": "SPI 总线共享",
+    "description": "SPI1 上挂 LoRa 和外部 Flash，独立片选，访问前加互斥锁，避免互相干扰。",
+    "body": "LoRa 收发期间不能打断，Flash 擦写耗时长，操作要分段。总线锁用 FreeRTOS 互斥量，超时 100ms。"
+  },
+  {
+    "file": "i2c-bus-recovery.md",
+    "name": "I2C 总线恢复",
+    "description": "I2C 从机死锁时用 GPIO 模拟 9 个时钟脉冲恢复总线，再重新初始化外设。",
+    "body": "恢复函数先关 I2C，把 SCL 配成开漏输出，发脉冲后再切回复用功能。连续恢复失败则上报传感器故障。"
+  },
+  {
+    "file": "iwdg-config.md",
+    "name": "独立看门狗",
+    "description": "IWDG 超时 4 秒，由控制任务统一喂狗，喂前检查各任务心跳，缺一个就停喂。",
+    "body": "任何任务卡死超过阈值都会触发复位。调试断点时看门狗会复位，可在调试构建里临时关闭。"
+  },
+  {
+    "file": "wwdg-window.md",
+    "name": "窗口看门狗",
+    "description": "WWDG 监测主循环时序，窗口 20–50ms，喂狗太早或太晚都会复位。",
+    "body": "WWDG 时钟来自 APB1，初始化时按实际主频计算分频。主要防程序跑飞，与 IWDG 分工不同。"
+  },
+  {
+    "file": "hardfault-handler.md",
+    "name": "HardFault 现场保存",
+    "description": "HardFault 处理保存 R0–R3、R12、LR、PC、xPSR 和 CFSR 到备份 SRAM 后复位。",
+    "body": "现场取回的 PC 和 LR 用于定位出错指令，CFSR 区分总线、用法和存储器错误。栈溢出和空指针是最常见原因。"
+  },
+  {
+    "file": "fault-log-backup-sram.md",
+    "name": "Fault log in backup SRAM",
+    "description": "The last fault record is kept in backup SRAM so it survives reset; bootloader and app read it at startup.",
+    "body": "Keep the structure versioned and fixed-size. Enable the backup SRAM clock and write access before use, and clear the record only after it has been uploaded."
+  },
+  {
+    "file": "itm-swo-logging.md",
+    "name": "ITM/SWO 日志",
+    "description": "调试日志走 ITM 的 SWO 通道，0 通道错误、1 通道信息，不占串口也不影响实时性。",
+    "body": "SWO 时钟按 HCLK/4 配置，ITM 端口在调试器里使能。量产固件把日志宏编译为空，避免性能开销。"
+  },
+  {
+    "file": "logging-levels.md",
+    "name": "日志分级",
+    "description": "日志分 ERROR/WARN/INFO/DEBUG 四级，默认 INFO，现场临时开 DEBUG 并要求时间戳。",
+    "body": "日志格式统一为时间、级别、模块、内容。高频日志要限速，避免把串口和 Flash 写满。"
+  },
+  {
+    "file": "rtt-debug.md",
+    "name": "RTT 调试输出",
+    "description": "没有 SWO 引脚时用 SEGGER RTT 输出日志，缓冲放 RAM，调试器连上即可查看。",
+    "body": "RTT 控制块由驱动自动初始化，注意别把它放到会被覆盖的段。量产版本不启用 RTT，减少 RAM 占用。"
+  },
+  {
+    "file": "debug-workflow.md",
+    "name": "调试工作流",
+    "description": "调试先复现并抓日志，再上 SWD 单步，最后才改代码，每次只改一个变量。",
+    "body": "遇到偶发问题优先用事件记录和 ITM 长时间抓取。改完要跑一遍回归测试，避免修一个坏一个。"
+  },
+  {
+    "file": "cmake-toolchain.md",
+    "name": "CMake toolchain",
+    "description": "Firmware builds with CMake and the arm-none-eabi-gcc toolchain file; no IDE project files in the repo.",
+    "body": "Toolchain paths come from the environment or the preset cache. Keep compiler flags in the top-level CMakeLists so all targets share them."
+  },
+  {
+    "file": "cmake-presets.md",
+    "name": "CMake 构建预设",
+    "description": "构建预设分 Debug、Release 和 HIL 三种，对应不同优化等级和测试宏，CI 用 Release。",
+    "body": "Debug 用 -Og -g3，Release 用 -O2，HIL 打开测试注入接口。新增预设要同步更新 README 和 CI 脚本。"
+  },
+  {
+    "file": "ci-pipeline.md",
+    "name": "CI 流水线",
+    "description": "CI 每次提交先编译三个预设，再跑主机单测和静态检查，失败不允许合并。",
+    "body": "构建缓存用 ccache，流水线约 6 分钟。发布 Tag 时额外产出 hex、map 和版本清单。"
+  },
+  {
+    "file": "static-analysis.md",
+    "name": "静态分析",
+    "description": "静态检查用 clang-tidy 加 cppcheck，重点查空指针、越界和未初始化变量，告警清零。",
+    "body": "检查规则保存在 .clang-tidy，CI 里以 warnings-as-errors 运行。确有误报时加注释抑制并说明理由。"
+  },
+  {
+    "file": "unit-test-host.md",
+    "name": "Host unit tests",
+    "description": "Pure logic modules are tested on the host with Unity and Ceedling; hardware code sits behind interfaces.",
+    "body": "Tests run in the normal CMake build under a tests/ target. Keep test doubles in tests/mocks and do not pull in HAL headers."
+  },
+  {
+    "file": "hil-test-rig.md",
+    "name": "HIL 测试台",
+    "description": "HIL 台架由主控板、被测板、可编程电源和 LoRa 对端组成，测试用 Python 自动跑。",
+    "body": "台架固定放在实验室靠窗工位，接线图贴在墙上。每次改板或改射频参数后要重新校准台架。"
+  },
+  {
+    "file": "hil-pytest-suite.md",
+    "name": "HIL pytest suite",
+    "description": "HIL tests use pytest over a serial fixture; each test resets the DUT, loads config and checks telemetry.",
+    "body": "Mark slow radio tests so the smoke subset stays under five minutes. Logs and serial captures are stored per run for triage."
+  },
+  {
+    "file": "git-branching.md",
+    "name": "Git 分支管理",
+    "description": "主分支保持可发布，功能走 feature/ 分支，合入前必须过 CI 和一次代码评审。",
+    "body": "提交信息用英文短句，说明改了什么和为什么。发布前打 tag，tag 名与固件版本号一致。"
+  },
+  {
+    "file": "code-formatting.md",
+    "name": "代码格式化",
+    "description": "C 代码统一 clang-format，列宽 100、缩进 4 空格，提交前跑格式化脚本。",
+    "body": "格式化配置放在仓库根目录，CI 会检查格式差异。不要手工调整对齐，避免无意义的 diff。"
+  },
+  {
+    "file": "naming-conventions.md",
+    "name": "命名约定",
+    "description": "模块前缀加小写下划线：board_、sensor_、radio_、app_；宏全大写，类型以 _t 结尾。",
+    "body": "静态函数加模块前缀，全局变量尽量少用。文件名与模块名一致，找代码时先按前缀搜。"
+  },
+  {
+    "file": "user-language-preference.md",
+    "name": "交流语言偏好",
+    "description": "用户偏好中文沟通，代码、注释和提交信息用英文，技术术语保留英文原文。",
+    "body": "回答先给结论再给依据，不要长篇铺垫。涉及芯片事实时注明手册或项目头文件出处。"
+  },
+  {
+    "file": "doc-style.md",
+    "name": "文档风格",
+    "description": "项目文档用中文写，接口说明附英文函数名，图表要编号，避免无结构的长段落。",
+    "body": "设计文档放在 docs/ 下按模块分目录。改代码影响接口时同步更新文档，评审时一起看。"
+  },
+  {
+    "file": "pcb-quirk-uart2-swap.md",
+    "name": "UART2 引脚交换",
+    "description": "Rev A 和 Rev B 的 UART2 TX/RX 都画反，固件交换引脚复用功能兼容，硬件暂不返修。",
+    "body": "初始化时按板级宏选择 PA2/PA3 的 AF 配置，串口能通就不要再动。下一版硬件会修正，届时删掉兼容代码。"
+  },
+  {
+    "file": "pcb-quirk-lora-reset.md",
+    "name": "LoRa 复位电路问题",
+    "description": "LoRa 复位引脚没有外部上拉，上电容易误复位，固件要主动拉高并延时 10ms。",
+    "body": "复位脉冲宽度至少 100us，之后等 BUSY 变低再配置。冷启动偶发不通信多半是这个原因。"
+  },
+  {
+    "file": "pcb-quirk-adc-noise.md",
+    "name": "ADC 采样噪声",
+    "description": "电机启动时 ADC 读数跳变，采样窗避开 PWM 开关沿，软件再加中值滤波。",
+    "body": "硬件上已加 RC 滤波，但电机线束靠近模拟线仍有耦合。布线改版前先用软件滤波顶住。"
+  },
+  {
+    "file": "pcb-quirk-crystal-load.md",
+    "name": "晶振负载电容",
+    "description": "25MHz 晶振实际贴 12pF 负载电容起振更稳，BOM 标 8pF 时以实测为准。",
+    "body": "不同批次晶振的 CL 有差异，试产时用频率计确认偏差。起振不良先换负载电容再怀疑芯片。"
+  },
+  {
+    "file": "pcb-quirk-usb-connector.md",
+    "name": "USB 接口用途",
+    "description": "板载 USB 只供电和串口，不跑 USB 协议；Type-C 的 CC 电阻只做 5V 取电。",
+    "body": "调试时不要指望 USB 枚举，串口芯片是 CH340。USB 供电电流有限，电机测试必须用外部电源。"
+  },
+  {
+    "file": "emc-pretest.md",
+    "name": "EMC 预测试",
+    "description": "整机 EMC 预测试重点看 LoRa 谐波和电机 PWM 辐射，正式认证前先扫一遍。",
+    "body": "辐射超标时先查线束和接地，再考虑加磁珠。PWM 频率微调有时能避开敏感频点。"
+  },
+  {
+    "file": "procurement-long-lead.md",
+    "name": "Long-lead components",
+    "description": "The SX1262 and 25MHz crystal are long-lead parts; check stock before committing a production schedule.",
+    "body": "Second sources exist for the crystal but not for the radio. Order radio modules at least 12 weeks ahead and keep a small safety stock."
+  },
+  {
+    "file": "procurement-second-source.md",
+    "name": "替代料与单一来源",
+    "description": "电阻电容和 LDO 有替代料，主控、LoRa 模块和晶振单一来源，BOM 变更要评审。",
+    "body": "替代料必须做电气和温漂对比，不能只看封装一样。产线换料前先小批量验证。"
+  },
+  {
+    "file": "component-storage.md",
+    "name": "湿度敏感物料",
+    "description": "湿度敏感器件拆封后记录时间，超过 168 小时要烘烤再上贴片机。",
+    "body": "LoRa 模块和 QFN 封装尤其注意受潮，产线有烘烤记录表。手焊返修时也要先确认存储状态。"
+  },
+  {
+    "file": "current-task-ota-retry.md",
+    "name": "当前任务：OTA 重试",
+    "description": "正在做 OTA 断点续传的重试策略，重点是弱网分片丢失后的恢复，本周出结果。",
+    "body": "目前重试三次仍失败就整包重来，浪费流量。计划改为按分片补传，并记录每片的确认状态。"
+  },
+  {
+    "file": "current-task-sensor-driver.md",
+    "name": "当前任务：SHT45 驱动",
+    "description": "正在把 SHT45 驱动从阻塞读取改成状态机，避免拖住采集任务，改完跑 24 小时测试。",
+    "body": "状态机分空闲、触发测量、等待转换、读取四步。超时和 CRC 错误分别计数，方便现场定位。"
+  },
+  {
+    "file": "current-task-low-power.md",
+    "name": "当前任务：待机功耗",
+    "description": "当前在优化电池版待机电流，目标从 45uA 降到 25uA 以下，主要查外设漏电。",
+    "body": "已定位到 LoRa 模块休眠引脚配置不对，下一步测 RTC 和 LDO 静态电流。每改一项用电流表记录对比。"
+  },
+  {
+    "file": "current-task-can-bringup.md",
+    "name": "当前任务：CAN 联调",
+    "description": "新板 CAN 还在联调，收发器使能和终端电阻已确认，下一步抓波形看采样点。",
+    "body": "当前只能收到部分帧，怀疑波特率偏差或滤波器配置。用示波器测位宽后再改 FDCAN 时序参数。"
+  },
+  {
+    "file": "lab-equipment.md",
+    "name": "实验室设备",
+    "description": "The lab bench has a scope, programmable supply, logic analyzer and LoRa tester; return everything after use.",
+    "body": "The radio tester needs 30 minutes of warm-up before power measurements. The supply defaults to a 500mA limit, so raise it before connecting a motor."
+  },
+  {
+    "file": "board-serial-number.md",
+    "name": "板卡序列号",
+    "description": "每块板有唯一序列号，存在 EEPROM 0x00 起 16 字节，产测写入后固件只读。",
+    "body": "序列号格式为年份周次加流水号，烧录工装自动生成。返修换板要同步迁移序列号。"
+  },
+  {
+    "file": "logging-timestamp-utc.md",
+    "name": "日志时间戳",
+    "description": "设备日志统一用 UTC，显示给用户时再转本地时区，跨时区排查不会乱。",
+    "body": "RTC 初始时间来自 LoRa 下行或产测写入。没有时间源时标记为相对时间，不要伪造绝对时间。"
+  },
+  {
+    "file": "customer-requirement-report.md",
+    "name": "客户上报要求",
+    "description": "客户要求每 15 分钟上报一次，异常立即上报，断网时本地缓存至少 7 天。",
+    "body": "上报周期可在配置区调整，下限 1 分钟。缓存用外部 Flash 环形队列，满了覆盖最旧记录并计数。"
+  },
+  {
+    "file": "firmware-versioning.md",
+    "name": "固件版本号",
+    "description": "固件版本用主.次.修订三段式，与 Git tag 一致，构建时自动写进二进制。",
+    "body": "主版本变更表示不兼容升级，次版本加功能，修订只修 bug。产测和现场升级都核对版本号。"
+  },
+  {
+    "file": "release-checklist.md",
+    "name": "发布检查清单",
+    "description": "发布前检查版本号、变更记录、编译告警、单测和 HIL 结果，缺一项不打包。",
+    "body": "发布包包含 hex、map、版本说明和校验文件。归档后冻结，不再往同一版本里塞修改。"
+  },
+  {
+    "file": "third-party-license.md",
+    "name": "第三方许可",
+    "description": "The project uses FreeRTOS, SEGGER RTT and the SX126x driver; check licenses and keep copyright notices.",
+    "body": "GPL-family code must not enter the product firmware; register any new library in the legal list first. Keep the original copyright headers when trimming a driver."
+  },
+  {
+    "file": "swd-connector-pinout.md",
+    "name": "SWD 调试接口",
+    "description": "调试口是 10 脚 1.27mm 排针，定义与 ST-Link 一致，板上丝印 1 脚为 VCC。",
+    "body": "接线时先确认目标板供电，避免调试器反灌。SWO 和 NRST 都有引出，量产可用脱机烧录。"
+  },
+  {
+    "file": "eeprom-layout.md",
+    "name": "EEPROM 布局",
+    "description": "EEPROM 前 16 字节存序列号，0x20 起是出厂校准参数，0x100 后是用户配置。",
+    "body": "参数结构体加版本号，升级时做兼容迁移。写入前按页擦除，掉电保护靠双备份。"
+  },
+  {
+    "file": "startup-sequence.md",
+    "name": "启动流程",
+    "description": "上电先做时钟和安全初始化，再读复位原因与故障记录，最后启动 FreeRTOS 调度器。",
+    "body": "启动早期不打印日志，等串口初始化完成再输出 banner。任何初始化失败都要进入安全状态并点亮故障灯。"
+  }
+]

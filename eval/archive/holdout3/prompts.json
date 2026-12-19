@@ -1,0 +1,162 @@
+[
+  {
+    "prompt": "主控用的是哪颗芯片，Flash 和 RAM 有多大？",
+    "expect": ["mcu-main-h743vi.md"]
+  },
+  {
+    "prompt": "Can the H750 cost-down variant still do dual-bank OTA?",
+    "expect": ["mcu-h750-cost-down.md"]
+  },
+  {
+    "prompt": "Rev A 和 Rev B 的硬件差异在固件里怎么处理？",
+    "expect": ["board-rev-a-vs-rev-b.md"]
+  },
+  {
+    "prompt": "Rev B 的 LoRa 收发中断偶尔丢，问题出在哪？",
+    "expect": ["board-rev-b-errata.md"]
+  },
+  {
+    "prompt": "How is the 25 MHz crystal multiplied up to 480 MHz?",
+    "expect": ["clock-tree-480mhz.md"]
+  },
+  {
+    "prompt": "主晶振不起振，设备还能正常采集上报吗？",
+    "expect": ["hse-crystal-25mhz.md", "hsi-fallback.md"]
+  },
+  {
+    "prompt": "ADC 时钟超过 75MHz 会有什么影响？",
+    "expect": ["pll2-adc-clock.md"]
+  },
+  {
+    "prompt": "Which OCTOSPI pins does the external QSPI flash use?",
+    "expect": ["pinmap-ospi-flash.md"]
+  },
+  {
+    "prompt": "调试串口和业务串口分别是哪一个？",
+    "expect": ["pinmap-uart.md"]
+  },
+  {
+    "prompt": "电池电压和电机电流分别接哪个 ADC 通道？",
+    "expect": ["pinmap-adc.md"]
+  },
+  {
+    "prompt": "SX1262 的 BUSY 和 DIO1 接在哪几个脚？",
+    "expect": ["pinmap-lora.md"]
+  },
+  {
+    "prompt": "I2C1 上挂的器件地址和上拉电阻是多少？",
+    "expect": ["pinmap-i2c-sensors.md"]
+  },
+  {
+    "prompt": "阀门 PWM 的频率和死区设成多少？",
+    "expect": ["pinmap-pwm-valve.md"]
+  },
+  {
+    "prompt": "新板 CAN 只能收到部分帧，从哪里开始查？",
+    "expect": ["current-task-can-bringup.md", "fdcan-config.md"]
+  },
+  {
+    "prompt": "Should hot paths like ADC sampling and PWM use HAL or LL?",
+    "expect": ["hal-vs-ll-convention.md"]
+  },
+  {
+    "prompt": "Why do DMA buffers sometimes contain stale data?",
+    "expect": ["dma-cache-coherency.md"]
+  },
+  {
+    "prompt": "调用 FreeRTOS API 的中断优先级有什么限制？",
+    "expect": ["nvic-priority-table.md"]
+  },
+  {
+    "prompt": "Which task has the largest stack, and why?",
+    "expect": ["freertos-stack-sizes.md"]
+  },
+  {
+    "prompt": "采集队列满了会丢弃哪一条样本？",
+    "expect": ["freertos-queues.md"]
+  },
+  {
+    "prompt": "Bootloader 占多少空间，应用从哪开始？",
+    "expect": ["bootloader-memory-map.md"]
+  },
+  {
+    "prompt": "OTA 升级中途断电会不会变砖？",
+    "expect": ["ota-flow.md", "bootloader-memory-map.md"]
+  },
+  {
+    "prompt": "改 option bytes 切换启动 Bank 前要做什么？",
+    "expect": ["option-bytes-bank-swap.md"]
+  },
+  {
+    "prompt": "Stop1 or Stop2 for low power — which one fits LoRa wake-up?",
+    "expect": ["power-modes.md"]
+  },
+  {
+    "prompt": "怎么判断上次复位是上电还是欠压？",
+    "expect": ["brownout-reset.md"]
+  },
+  {
+    "prompt": "电池低电量报警和关机阈值是多少？",
+    "expect": ["battery-monitor.md"]
+  },
+  {
+    "prompt": "Does the EU868 build have a duty-cycle limit?",
+    "expect": ["lora-duty-cycle.md"]
+  },
+  {
+    "prompt": "SHT45 读数 CRC 校验失败怎么处理？",
+    "expect": ["sensor-sht45.md"]
+  },
+  {
+    "prompt": "4–20mA 压力变送器怎么接到 ADC 上？",
+    "expect": ["sensor-pressure-4-20ma.md"]
+  },
+  {
+    "prompt": "How do I clear a DRV8871 overcurrent fault?",
+    "expect": ["motor-driver-drv8871.md"]
+  },
+  {
+    "prompt": "板子一上电就进 HardFault 怎么保存现场？",
+    "expect": ["hardfault-handler.md"]
+  },
+  {
+    "prompt": "序列号和出厂校准参数分别存在 EEPROM 哪？",
+    "expect": ["board-serial-number.md", "eeprom-layout.md"]
+  },
+  {
+    "prompt": "电机一启动 ADC 采样就乱跳，怎么压住？",
+    "expect": ["pcb-quirk-adc-noise.md"]
+  },
+  {
+    "prompt": "设备支持 Wi-Fi 联网吗？",
+    "expect": []
+  },
+  {
+    "prompt": "Can I debug this board with a J-Link probe?",
+    "expect": []
+  },
+  {
+    "prompt": "电池容量是多少 mAh，续航多久？",
+    "expect": []
+  },
+  {
+    "prompt": "PCB 是几层板，阻抗怎么控制？",
+    "expect": []
+  },
+  {
+    "prompt": "Modbus RTU 的寄存器表在哪里？",
+    "expect": []
+  },
+  {
+    "prompt": "Which FreeRTOS kernel version is used?",
+    "expect": []
+  },
+  {
+    "prompt": "支持 SD 卡存日志吗？",
+    "expect": []
+  },
+  {
+    "prompt": "4G 模块型号和 AT 指令集是什么？",
+    "expect": []
+  }
+]
