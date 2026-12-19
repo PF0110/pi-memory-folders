@@ -6,7 +6,6 @@ import { afterAll, bench, describe } from "vitest";
 import {
   focusNames,
   memoryGroups,
-  memoryGroupsAsync,
   memorySection,
   resetMemoryScanCache,
 } from "../extensions/memory.js";
@@ -58,25 +57,25 @@ describe("memory menu", () => {
 });
 
 describe("agent hook path (scan cache + menu + focus)", () => {
-  bench("warm hook 20 files", async () => {
-    const groups = await memoryGroupsAsync(small, agentDir, root);
+  bench("warm hook 20 files", () => {
+    const groups = memoryGroups(small, agentDir, root);
     memorySection(small, { agentDir, stopAt: root });
     focusNames(groups, "构建命令是什么");
   });
-  bench("warm hook 1000 files", async () => {
-    const groups = await memoryGroupsAsync(large, agentDir, root);
+  bench("warm hook 1000 files", () => {
+    const groups = memoryGroups(large, agentDir, root);
     memorySection(large, { agentDir, stopAt: root });
     focusNames(groups, "构建命令是什么");
   });
-  bench("cold hook 20 files", async () => {
+  bench("cold hook 20 files", () => {
     resetMemoryScanCache();
-    const groups = await memoryGroupsAsync(small, agentDir, root);
+    const groups = memoryGroups(small, agentDir, root);
     memorySection(small, { agentDir, stopAt: root });
     focusNames(groups, "构建命令是什么");
   });
-  bench("cold hook 1000 files", async () => {
+  bench("cold hook 1000 files", () => {
     resetMemoryScanCache();
-    const groups = await memoryGroupsAsync(large, agentDir, root);
+    const groups = memoryGroups(large, agentDir, root);
     memorySection(large, { agentDir, stopAt: root });
     focusNames(groups, "构建命令是什么");
   });
@@ -88,20 +87,6 @@ describe("focus names", () => {
   });
   bench("focus names 1000 memories (no match)", () => {
     focusNames(groups1000, "天气怎么样");
-  });
-});
-
-describe("parallel scan", () => {
-  bench("cold async scan 200 files", async () => {
-    resetMemoryScanCache();
-    await memoryGroupsAsync(medium, agentDir, root);
-  });
-  bench("cold async scan 1000 files", async () => {
-    resetMemoryScanCache();
-    await memoryGroupsAsync(large, agentDir, root);
-  });
-  bench("warm async menu 1000 files", async () => {
-    await memoryGroupsAsync(large, agentDir, root);
   });
 });
 

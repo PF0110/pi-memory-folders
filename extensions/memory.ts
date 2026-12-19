@@ -15,7 +15,6 @@ import {
   closeSync,
   existsSync,
   type FSWatcher,
-  promises as fsp,
   mkdirSync,
   openSync,
   readdirSync,
@@ -28,6 +27,7 @@ import {
 } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   type ExtensionAPI,
   isReadToolResult,
@@ -180,14 +180,23 @@ const dirCache = new Map<string, { mtimeMs: number; names: string[] }>();
 const watchers = new Map<string, FSWatcher>();
 const scanStats: ScanStats = { hits: 0, misses: 0, reads: 0, watcherEvents: 0 };
 const indexFileCache = new Map<string, { content: string; generation: number }>();
-const sectionCache = new Map<string, { generation: number; text: string }>();
+const sectionCache = new Map<string, { generation: number; epoch: number; text: string }>();
 const groupsCache = new Map<string, { generation: number; groups: MemoryGroup[] }>();
 let cacheGeneration = 0;
+// Bumped by every full validation pass. Section text is rebuilt then, so a
+// deleted index file is noticed and rewritten at least once per validation.
+let validationEpoch = 0;
 let lastValidationAt = 0;
-let validateAll = false;
 let cachedAgentDir: string | undefined;
 let lastSection:
-  | { cwd: string; agentDir: string; stopAt: string; generation: number; text: string }
+  | {
+      cwd: string;
+      agentDir: string;
+      stopAt: string;
+      generation: number;
+      epoch: number;
+      text: string;
+    }
   | undefined;
 let lastGroups:
   | { cwd: string; agentDir: string; stopAt: string; generation: number; groups: MemoryGroup[] }
@@ -200,6 +209,7 @@ export function resetMemoryScanCache(): void {
   sectionCache.clear();
   groupsCache.clear();
   cacheGeneration = 0;
+  validationEpoch = 0;
   cachedAgentDir = undefined;
   lastSection = undefined;
   lastGroups = undefined;
@@ -210,7 +220,6 @@ export function resetMemoryScanCache(): void {
   scanStats.reads = 0;
   scanStats.watcherEvents = 0;
   lastValidationAt = 0;
-  validateAll = false;
 }
 
 export function getMemoryScanStats(): ScanStats & { watchers: number } {
@@ -369,7 +378,9 @@ export function readMemoryItem(file: string, fileName = basename(file)): MemoryI
 export function tokenize(text: string): Set<string> {
   const tokens = new Set<string>();
   const lower = text.toLowerCase();
-  for (const match of lower.matchAll(/[a-z0-9][a-z0-9_+.-]+/g)) {
+  // Separators (dot/hyphen) only count between word characters, so a sentence
+  // period or a trailing hyphen is not part of the token.
+  for (const match of lower.matchAll(/[a-z0-9](?:[a-z0-9_+]|[-.][a-z0-9_+])+/g)) {
     const word = match[0];
     if (word.length >= 2 && !EN_STOPWORDS.has(word)) {
       tokens.add(word);
@@ -474,7 +485,7 @@ const FOCUS_ALIASES: Record<string, string[]> = {
   合并: ["merge"],
   回滚: ["rollback"],
   权限: ["permission"],
-  数据库: ["database"],
+  数据: ["database"],
   端口: ["port"],
   日志: ["logging"],
   安全: ["security"],
@@ -489,7 +500,8 @@ const FOCUS_ALIASES: Record<string, string[]> = {
   错误: ["error"],
   接口: ["api"],
   文档: ["docs"],
-  环境变量: ["env"],
+  环境: ["env"],
+  变量: ["env"],
   依赖: ["dependency"],
   版本: ["version"],
 };
@@ -507,9 +519,9 @@ function expandFocusTokens(tokens: Set<string>): Map<string, number> {
   return expanded;
 }
 
-function listNames(dir: string): string[] {
+function listNames(dir: string, validate: boolean): string[] {
   const cached = dirCache.get(dir);
-  if (!validateAll && watchers.has(dir) && cached) {
+  if (!validate && watchers.has(dir) && cached) {
     scanStats.hits += 1;
     return cached.names;
   }
@@ -532,10 +544,10 @@ function listNames(dir: string): string[] {
   }
 }
 
-function readItemCached(dir: string, file: string): MemoryItem | null {
+function readItemCached(dir: string, file: string, validate: boolean): MemoryItem | null {
   const path = join(dir, file);
   const cached = fileCache.get(path);
-  if (!validateAll && watchers.has(dir) && cached) {
+  if (!validate && watchers.has(dir) && cached) {
     scanStats.hits += 1;
     return cached.item;
   }
@@ -556,9 +568,9 @@ function readItemCached(dir: string, file: string): MemoryItem | null {
   }
 }
 
-export function listMemoryItems(dir: string): MemoryItem[] {
-  return listNames(dir)
-    .map((name) => readItemCached(dir, name))
+export function listMemoryItems(dir: string, validate = false): MemoryItem[] {
+  return listNames(dir, validate)
+    .map((name) => readItemCached(dir, name, validate))
     .filter((item): item is MemoryItem => item !== null);
 }
 
@@ -568,202 +580,34 @@ export function memoryGroups(
   agentDir = getAgentDir(),
   stopAt?: string,
 ): MemoryGroup[] {
-  validateAll = Date.now() - lastValidationAt >= VALIDATION_INTERVAL_MS;
+  // A local flag, not shared state: scans must not clear each other's
+  // validation mode if two of them overlap.
+  const validate = Date.now() - lastValidationAt >= VALIDATION_INTERVAL_MS;
   const fast = tryLastGroups(cwd, agentDir, stopAt);
   if (fast) return fast;
   const key = `${cwd}|${agentDir}|${stopAt ?? ""}`;
-  if (!validateAll) {
+  if (!validate) {
     const cached = groupsCache.get(key);
     if (cached && cached.generation === cacheGeneration) return cached.groups;
   }
   try {
     const groups = discoverMemoryDirs(cwd, agentDir, stopAt)
-      .map(({ dir, level }) => ({ dir, level, items: listMemoryItems(dir) }))
+      .map(({ dir, level }) => ({ dir, level, items: listMemoryItems(dir, validate) }))
       .filter((group) => group.items.length > 0);
-    groupsCache.set(key, { generation: cacheGeneration, groups });
-    lastGroups = { cwd, agentDir, stopAt: stopAt ?? "", generation: cacheGeneration, groups };
+    // An empty result must not be cached: a directory created later has no
+    // watcher yet, so the cache would hide the first memory for five minutes.
+    if (groups.length > 0) {
+      groupsCache.set(key, { generation: cacheGeneration, groups });
+      lastGroups = { cwd, agentDir, stopAt: stopAt ?? "", generation: cacheGeneration, groups };
+    } else {
+      groupsCache.delete(key);
+      lastGroups = undefined;
+    }
     return groups;
   } finally {
-    if (validateAll) {
+    if (validate) {
       lastValidationAt = Date.now();
-      validateAll = false;
-    }
-  }
-}
-
-async function existsAsync(path: string): Promise<boolean> {
-  try {
-    await fsp.access(path);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function discoverMemoryDirsAsync(
-  cwd: string,
-  agentDir: string,
-  stopAt?: string,
-): Promise<MemoryDir[]> {
-  const dirs: MemoryDir[] = [];
-  const seen = new Set<string>();
-  const add = async (dir: string, level: MemoryLevel) => {
-    if (seen.has(dir) || !(await existsAsync(dir))) return;
-    seen.add(dir);
-    dirs.push({ dir, level });
-    ensureWatcher(dir);
-  };
-
-  await add(join(agentDir, MEMORY_DIR), "global");
-
-  const stop = stopAt ? resolve(stopAt) : undefined;
-  const chain: MemoryDir[] = [];
-  let dir = cwd;
-  while (true) {
-    const memoryDir = join(dir, MEMORY_DIR);
-    if (await existsAsync(memoryDir)) {
-      chain.unshift({ dir: memoryDir, level: dir === cwd ? "project" : "parent" });
-    }
-    if (stop && resolve(dir) === stop) break;
-    const parent = dirname(dir);
-    if (parent === dir) break;
-    dir = parent;
-  }
-  for (const entry of chain) await add(entry.dir, entry.level);
-  return dirs;
-}
-
-async function listNamesAsync(dir: string): Promise<string[]> {
-  const cached = dirCache.get(dir);
-  if (!validateAll && watchers.has(dir) && cached) {
-    scanStats.hits += 1;
-    return cached.names;
-  }
-  try {
-    const info = await fsp.stat(dir);
-    if (cached && cached.mtimeMs === info.mtimeMs) {
-      scanStats.hits += 1;
-      return cached.names;
-    }
-    scanStats.misses += 1;
-    cacheGeneration += 1;
-    const entries = await fsp.readdir(dir, { withFileTypes: true });
-    const names = entries
-      .filter((entry) => entry.isFile() && entry.name.toLowerCase().endsWith(".md"))
-      .map((entry) => entry.name)
-      .sort();
-    dirCache.set(dir, { mtimeMs: info.mtimeMs, names });
-    return names;
-  } catch {
-    return [];
-  }
-}
-
-async function readBytesAsync(file: string, size: number): Promise<string> {
-  try {
-    const handle = await fsp.open(file, "r");
-    try {
-      const buffer = Buffer.alloc(size);
-      const { bytesRead } = await handle.read(buffer, 0, size, 0);
-      return buffer.toString("utf-8", 0, bytesRead).replace(/^\uFEFF/, "");
-    } finally {
-      await handle.close();
-    }
-  } catch {
-    return "";
-  }
-}
-
-async function readPrefixAsync(file: string): Promise<string> {
-  const probe = await readBytesAsync(file, READ_PROBE);
-  if (probe.startsWith("---") && !hasCompleteFrontmatter(probe)) {
-    return readBytesAsync(file, READ_PREFIX);
-  }
-  return probe;
-}
-
-async function readItemCachedAsync(dir: string, file: string): Promise<MemoryItem | null> {
-  const path = join(dir, file);
-  const cached = fileCache.get(path);
-  if (!validateAll && watchers.has(dir) && cached) {
-    scanStats.hits += 1;
-    return cached.item;
-  }
-  try {
-    const info = await fsp.stat(path);
-    if (cached && cached.mtimeMs === info.mtimeMs && cached.size === info.size) {
-      scanStats.hits += 1;
-      return cached.item;
-    }
-    scanStats.misses += 1;
-    scanStats.reads += 1;
-    cacheGeneration += 1;
-    const text = await readPrefixAsync(path);
-    return cacheItem(path, info, text, file);
-  } catch {
-    fileCache.delete(path);
-    return null;
-  }
-}
-
-async function mapLimit<T, R>(
-  items: T[],
-  limit: number,
-  fn: (item: T) => Promise<R>,
-): Promise<R[]> {
-  const results = new Array<R>(items.length);
-  let next = 0;
-  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (true) {
-      const index = next;
-      next += 1;
-      if (index >= items.length) return;
-      results[index] = await fn(items[index]);
-    }
-  });
-  await Promise.all(workers);
-  return results;
-}
-
-/** Parallel cold scan used by the extension; falls back to the sync path on errors. */
-export async function memoryGroupsAsync(
-  cwd: string,
-  agentDir = getAgentDir(),
-  stopAt?: string,
-): Promise<MemoryGroup[]> {
-  validateAll = Date.now() - lastValidationAt >= VALIDATION_INTERVAL_MS;
-  const fast = tryLastGroups(cwd, agentDir, stopAt);
-  if (fast) return fast;
-  const key = `${cwd}|${agentDir}|${stopAt ?? ""}`;
-  if (!validateAll) {
-    const cached = groupsCache.get(key);
-    if (cached && cached.generation === cacheGeneration) return cached.groups;
-  }
-  try {
-    const dirs = await discoverMemoryDirsAsync(cwd, agentDir, stopAt);
-    const groups = await Promise.all(
-      dirs.map(async ({ dir, level }) => {
-        const names = await listNamesAsync(dir);
-        const items = (await mapLimit(names, 32, (name) => readItemCachedAsync(dir, name))).filter(
-          (item): item is MemoryItem => item !== null,
-        );
-        return { dir, level, items };
-      }),
-    );
-    const filtered = groups.filter((group) => group.items.length > 0);
-    groupsCache.set(key, { generation: cacheGeneration, groups: filtered });
-    lastGroups = {
-      cwd,
-      agentDir,
-      stopAt: stopAt ?? "",
-      generation: cacheGeneration,
-      groups: filtered,
-    };
-    return filtered;
-  } finally {
-    if (validateAll) {
-      lastValidationAt = Date.now();
-      validateAll = false;
+      validationEpoch += 1;
     }
   }
 }
@@ -856,28 +700,51 @@ export function indexFilePath(cwd: string, agentDir = getAgentDir()): string {
 }
 
 function buildIndexFileContent(groups: MemoryGroup[]): string {
-  const lines: string[] = ["# pi-memory index", ""];
-  let total = 0;
-  for (const group of groups) {
-    lines.push(`## ${levelLabel(group.level)} (${group.dir.replace(/\\/g, "/")})`);
-    for (const item of group.items) {
-      lines.push(`- ${item.name} — ${item.description} (${item.file})`);
-      total += 1;
+  const blocks = groups
+    .filter((group) => group.items.length > 0)
+    .map((group) => ({
+      header: `## ${levelLabel(group.level)} (${group.dir.replace(/\\/g, "/")})`,
+      items: group.items.map((item) => `- ${item.name} — ${item.description} (${item.file})`),
+    }));
+  const total = blocks.reduce((sum, block) => sum + block.items.length, 0);
+
+  const render = (keep: number, truncated: boolean): string[] => {
+    const lines = ["# pi-memory index", ""];
+    let remaining = keep;
+    for (const block of blocks) {
+      if (remaining <= 0) break;
+      lines.push(block.header);
+      const take = Math.min(remaining, block.items.length);
+      lines.push(...block.items.slice(0, take));
+      lines.push("");
+      remaining -= take;
     }
-    lines.push("");
+    if (truncated) lines.push(`- … ${total} memories total; list truncated`);
+    return lines;
+  };
+
+  const fits = (lines: string[]): boolean =>
+    lines.length <= INDEX_MAX_LINES &&
+    Buffer.byteLength(`${lines.join("\n")}\n`, "utf8") <= INDEX_MAX_BYTES;
+
+  const full = render(total, false);
+  if (fits(full)) return `${full.join("\n")}\n`;
+
+  // Keep as many leading entries as fit together with the marker. Binary
+  // search works because adding entries only grows the output.
+  let low = 0;
+  let high = total - 1;
+  let best = 0;
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2);
+    if (fits(render(mid, true))) {
+      best = mid;
+      low = mid + 1;
+    } else {
+      high = mid - 1;
+    }
   }
-  let trimmed = lines;
-  if (trimmed.length > INDEX_MAX_LINES) {
-    trimmed = trimmed.slice(0, INDEX_MAX_LINES - 1);
-    trimmed.push(`- … ${total} memories total; list truncated`);
-  }
-  let content = trimmed.join("\n");
-  while (Buffer.byteLength(content, "utf8") > INDEX_MAX_BYTES && trimmed.length > 2) {
-    trimmed = trimmed.slice(0, -1);
-    content = trimmed.join("\n");
-  }
-  if (!content.endsWith("\n")) content += "\n";
-  return content;
+  return `${render(best, true).join("\n")}\n`;
 }
 
 /** Write the full index to a derived cache file and return its path. */
@@ -888,9 +755,9 @@ export function ensureIndexFile(
 ): string {
   const path = indexFilePath(cwd, agentDir);
   const cached = indexFileCache.get(path);
-  if (cached && cached.generation === cacheGeneration) return path;
+  if (cached && cached.generation === cacheGeneration && existsSync(path)) return path;
   const content = buildIndexFileContent(groups);
-  if (cached?.content === content) {
+  if (cached?.content === content && existsSync(path)) {
     cached.generation = cacheGeneration;
     return path;
   }
@@ -913,18 +780,63 @@ export function ensureIndexFile(
 // Prefixed to a redirected read so the model sees where the file really lives.
 const READ_NOTE = "[pi-memory] actual file: ";
 
-// Windows paths are case-insensitive: fold them so a lower-case drive letter still matches.
+// Windows and default macOS volumes are case-insensitive: fold them so a
+// lower-case drive letter or a differently cased path still matches.
 const foldCase = (value: string): string =>
-  process.platform === "win32" ? value.toLowerCase() : value;
+  process.platform === "win32" || process.platform === "darwin" ? value.toLowerCase() : value;
 
 function slashPath(path: string): string {
   return path.replaceAll("\\", "/").replace(/\/+$/, "");
 }
 
+const UNICODE_SPACES = /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g;
+
+function normalizeWindowsShellPath(filePath: string): string {
+  if (!filePath.startsWith("/") || filePath.startsWith("//") || filePath.includes("\\")) {
+    return filePath;
+  }
+  const match = /^\/(?:mnt\/|cygdrive\/)?([a-z])(?:\/(.*))?$/i.exec(filePath);
+  if (!match) return filePath;
+  const drive = match[1] ?? "";
+  const suffix = match[2]?.replaceAll("/", "\\");
+  return `${drive.toUpperCase()}:\\${suffix ?? ""}`;
+}
+
+/**
+ * Mirrors Pi's tool path normalization (resolveToCwd): unicode spaces, a
+ * leading "@", Windows shell paths, "~" home expansion, and file URLs. The
+ * guard must resolve paths the same way the read/write/edit tools do.
+ */
+function normalizeToolPath(input: string): string {
+  let normalized = input.replace(UNICODE_SPACES, " ");
+  if (normalized.startsWith("@")) normalized = normalized.slice(1);
+  if (process.platform === "win32") normalized = normalizeWindowsShellPath(normalized);
+  if (normalized === "~") return homedir();
+  if (
+    normalized.startsWith("~/") ||
+    (process.platform === "win32" && normalized.startsWith("~\\"))
+  ) {
+    return join(homedir(), normalized.slice(2));
+  }
+  if (/^file:\/\//.test(normalized)) {
+    try {
+      return fileURLToPath(normalized);
+    } catch {
+      return normalized;
+    }
+  }
+  return normalized;
+}
+
+function resolveToolPath(path: string, cwd: string): string {
+  return resolve(cwd, normalizeToolPath(path));
+}
+
 /** True when the path sits inside the folder that holds the generated index. */
 function insideIndexCache(path: string, cwd: string, agentDir: string): boolean {
-  const cacheDir = `${dirname(indexFilePath(cwd, agentDir)).replace(/\\/g, "/")}/`;
-  return foldCase(path).startsWith(foldCase(cacheDir));
+  const cacheDir = foldCase(resolveToolPath(dirname(indexFilePath(cwd, agentDir)), cwd));
+  const target = foldCase(resolveToolPath(path, cwd));
+  return target === cacheDir || target.startsWith(`${cacheDir}${sep}`);
 }
 
 /** The one memory file carrying this name, or null when there is none or several. */
@@ -950,8 +862,8 @@ export function repairReadPath(path: string, cwd: string, agentDir = getAgentDir
   // The scan accepts any case of the extension, so accept the same here.
   if (!name.toLowerCase().endsWith(".md") || !insideIndexCache(slashed, cwd, agentDir)) return null;
   // Whatever really exists there (the index itself) is read as asked.
-  if (existsSync(path)) return null;
-  const file = uniqueMemoryFile(name, memoryGroups(cwd));
+  if (existsSync(resolveToolPath(path, cwd))) return null;
+  const file = uniqueMemoryFile(name, memoryGroups(cwd, agentDir));
   return file !== null && existsSync(file) ? file : null;
 }
 
@@ -966,7 +878,7 @@ export function cacheWriteRefusal(
 ): string | null {
   const slashed = slashPath(path);
   if (!insideIndexCache(slashed, cwd, agentDir)) return null;
-  const groups = memoryGroups(cwd);
+  const groups = memoryGroups(cwd, agentDir);
   const file = uniqueMemoryFile(slashed.slice(slashed.lastIndexOf("/") + 1), groups);
   const dirs = [...new Set(groups.map((group) => group.dir.replace(/\\/g, "/")))];
   const where =
@@ -985,30 +897,57 @@ function buildMemorySection(
   stopAt?: string,
 ): string {
   const key = `${cwd}|${agentDir}|${stopAt ?? ""}`;
+  const total = groups.reduce((sum, group) => sum + group.items.length, 0);
   const cached = sectionCache.get(key);
-  if (cached && cached.generation === cacheGeneration) return cached.text;
+  if (
+    cached &&
+    cached.generation === cacheGeneration &&
+    cached.epoch === validationEpoch &&
+    groups.length > 0 &&
+    cached.text !== NO_FILES
+  ) {
+    return cached.text;
+  }
 
   let text: string;
   if (groups.length === 0) {
     text = NO_FILES;
-  } else {
-    const total = groups.reduce((sum, group) => sum + group.items.length, 0);
-    if (total <= FULL_INDEX_MAX) {
-      const parts = [INSTRUCTIONS];
-      for (const group of groups) {
-        parts.push(`${levelLabel(group.level)} (${group.dir.replace(/\\/g, "/")}):`);
-        for (const item of group.items) {
-          parts.push(`- ${item.name} — ${item.description} (${item.file})`);
-        }
+  } else if (total <= FULL_INDEX_MAX) {
+    const parts = [INSTRUCTIONS];
+    for (const group of groups) {
+      parts.push(`${levelLabel(group.level)} (${group.dir.replace(/\\/g, "/")}):`);
+      for (const item of group.items) {
+        parts.push(`- ${item.name} — ${item.description} (${item.file})`);
       }
-      text = parts.join("\n");
-    } else {
-      const path = ensureIndexFile(cwd, groups, agentDir);
-      text = `Memory: ${total} files. Index: ${path}. Read when relevant; write pi-memory/<name>.md (name/description).`;
+    }
+    text = parts.join("\n");
+  } else {
+    const path = ensureIndexFile(cwd, groups, agentDir);
+    text = `Memory: ${total} files. Index: ${path}. Read when relevant; write pi-memory/<name>.md (name/description).`;
+  }
+  // Do not cache the empty state: no watcher exists for a folder that was not
+  // there yet, so a cached NO_FILES would hide the first memory for five minutes.
+  if (groups.length > 0) {
+    sectionCache.set(key, { generation: cacheGeneration, epoch: validationEpoch, text });
+    lastSection = {
+      cwd,
+      agentDir,
+      stopAt: stopAt ?? "",
+      generation: cacheGeneration,
+      epoch: validationEpoch,
+      text,
+    };
+  } else {
+    sectionCache.delete(key);
+    if (
+      lastSection &&
+      lastSection.cwd === cwd &&
+      lastSection.agentDir === agentDir &&
+      lastSection.stopAt === (stopAt ?? "")
+    ) {
+      lastSection = undefined;
     }
   }
-  sectionCache.set(key, { generation: cacheGeneration, text });
-  lastSection = { cwd, agentDir, stopAt: stopAt ?? "", generation: cacheGeneration, text };
   return text;
 }
 
@@ -1028,6 +967,7 @@ function tryLastSection(cwd: string, agentDir: string, stopAt?: string): string 
   if (!lastSection || validationDue()) return undefined;
   if (
     lastSection.generation === cacheGeneration &&
+    lastSection.epoch === validationEpoch &&
     lastSection.cwd === cwd &&
     lastSection.agentDir === agentDir &&
     lastSection.stopAt === (stopAt ?? "")
@@ -1050,14 +990,26 @@ function tryLastGroups(cwd: string, agentDir: string, stopAt?: string): MemoryGr
   return undefined;
 }
 
+/** Cached section text is reusable unless it is empty. */
+function sectionUsable(text: string): boolean {
+  return text !== NO_FILES;
+}
+
 export function memorySection(cwd: string, options: MemorySectionOptions = {}): string {
   const agentDir = options.agentDir ?? agentDirCached();
   const fast = tryLastSection(cwd, agentDir, options.stopAt);
-  if (fast !== undefined) return fast;
+  if (fast !== undefined && sectionUsable(fast)) return fast;
   const key = sectionKey(cwd, agentDir, options.stopAt);
   if (!validationDue()) {
     const cached = sectionCache.get(key);
-    if (cached && cached.generation === cacheGeneration) return cached.text;
+    if (
+      cached &&
+      cached.generation === cacheGeneration &&
+      cached.epoch === validationEpoch &&
+      sectionUsable(cached.text)
+    ) {
+      return cached.text;
+    }
   }
   const groups = memoryGroups(cwd, agentDir, options.stopAt);
   return buildMemorySection(cwd, groups, agentDir, options.stopAt);
@@ -1074,7 +1026,7 @@ export default function workspaceMemory(pi: ExtensionAPI) {
     const options = event.systemPromptOptions;
     if (!options) return;
     const prompt = event.messageType === "user" ? (event.prompt ?? "") : "";
-    const groups = await memoryGroupsAsync(ctx.cwd);
+    const groups = memoryGroups(ctx.cwd);
     options.sections.memory = buildMemorySection(ctx.cwd, groups, getAgentDir());
     const focus = focusNames(groups, prompt);
     if (focus.length > 0) {
@@ -1162,7 +1114,7 @@ export default function workspaceMemory(pi: ExtensionAPI) {
   pi.on("session_start", async (event, ctx) => {
     // One visible marker per fresh session; resumes already carry the old one.
     if (event.reason !== "startup" && event.reason !== "new") return;
-    const groups = await memoryGroupsAsync(ctx.cwd);
+    const groups = memoryGroups(ctx.cwd);
     if (groups.length === 0) return;
     pi.appendEntry(ENTRY_TYPE, {
       groups: groups.map(({ dir, level, items }) => ({
@@ -1176,7 +1128,7 @@ export default function workspaceMemory(pi: ExtensionAPI) {
   pi.registerCommand("memory", {
     description: "Preview the memory menu the model sees; /memory list shows file paths",
     handler: async (args, ctx) => {
-      const groups = await memoryGroupsAsync(ctx.cwd);
+      const groups = memoryGroups(ctx.cwd);
       if (groups.length === 0) {
         ctx.ui.notify(
           "No pi-memory files. Create pi-memory/<name>.md in the working directory to add one.",

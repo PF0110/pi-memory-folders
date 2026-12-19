@@ -55,7 +55,7 @@ Any details you want.
 Memory: 137 files. Index: ~/.pi/agent/cache/pi-memory/<id>.md. Read when relevant; write pi-memory/<name>.md (name/description).
 ```
 
-The full index is a derived cache file under the agent directory (grouped, capped at 150 lines / 12 KB) that the model can read on demand.
+The full index is a derived cache file under the agent directory (grouped, capped at 150 lines / 12 KB) that the model can read on demand. A truncated list ends with a `list truncated` marker naming the full count.
 
 When the current prompt overlaps memory text, a separate name-only line helps the model look at the right candidates first:
 
@@ -99,19 +99,17 @@ Measured in real Pi (first model call, baseline ~1,465 tokens including tool sch
 
 Every pi-memory folder is watched (`fs.watch`), scanned with an mtime cache and a hot menu cache; unchanged menus are returned without scanning. `npm run bench` (Windows dev machine):
 
-| Workload                                | Mean time |
-| --------------------------------------- | --------- |
-| Warm menu (any size)                    | ~0.1 µs   |
-| Warm hook (1000 memories, menu + focus) | ~3–4 µs   |
-| Cold scan, 20 files (sync)              | ~4.4 ms   |
-| Cold scan, 200 files (sync)             | ~20 ms    |
-| Cold scan, 1000 files (sync)            | ~77 ms    |
-| Cold scan, 200 files (parallel async)   | ~8.5 ms   |
-| Cold scan, 1000 files (parallel async)  | ~35 ms    |
-| Focus names, 1000 memories (match)      | ~0.17 ms  |
-| Focus names, 1000 memories (no match)   | ~1 µs     |
+| Workload                                | Observed time |
+| --------------------------------------- | ------------- |
+| Warm menu (any size)                    | ~0.1 µs       |
+| Warm hook (1000 memories, menu + focus) | ~3 µs         |
+| Cold scan, 20 files                     | ~3–6 ms       |
+| Cold scan, 200 files                    | ~18–35 ms     |
+| Cold scan, 1000 files                   | ~95–170 ms    |
+| Focus names, 1000 memories (match)      | ~0.18 ms      |
+| Focus names, 1000 memories (no match)   | ~1 µs         |
 
-Cold scans are I/O-bound; the per-run hot path is cached. A full stat validation runs every 5 minutes as a fallback.
+Cold scans are I/O-bound and vary with disk/CPU load; the ranges cover observed runs. The per-run hot path is cached. A full stat validation runs every 5 minutes as a fallback.
 
 ## Evaluation
 

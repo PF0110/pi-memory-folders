@@ -1,6 +1,6 @@
 {
   "name": "pi-memory-folders",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Pi memory with 0 tools, 0 subprocesses: plain pi-memory folders, a compact menu (full index for small sets, lazy index for large sets), bodies read on demand.",
   "type": "module",
   "license": "MIT",
