@@ -172,6 +172,12 @@ interface ItemTokens {
 
 const ITEM_TOKENS = Symbol("pi-memory-tokens");
 type ItemWithTokens = MemoryItem & { [ITEM_TOKENS]?: ItemTokens };
+const ITEM_HAS_NAME = Symbol("pi-memory-has-name");
+const ITEM_HAS_DESCRIPTION = Symbol("pi-memory-has-description");
+type ItemWithFrontmatter = MemoryItem & {
+  [ITEM_HAS_NAME]?: boolean;
+  [ITEM_HAS_DESCRIPTION]?: boolean;
+};
 
 const fileCache = new Map<
   string,
@@ -386,13 +392,46 @@ function clip(text: string): string {
   return text.length > MAX_DESCRIPTION ? `${text.slice(0, MAX_DESCRIPTION - 1)}…` : text;
 }
 
+function isMissingFieldValue(value: string): boolean {
+  const trimmed = value.trim();
+  return trimmed.length === 0 || /^[|>][+-]?$/.test(trimmed);
+}
+
 function memoryItemFromText(text: string, fileName: string): MemoryItem {
   const { name, description, bodyStart } = parseFrontmatter(text);
-  return {
+  const hasName = !isMissingFieldValue(name);
+  const hasDescription = !isMissingFieldValue(description);
+  const item: MemoryItem = {
     name: name || fileName.replace(/\.md$/i, ""),
-    description: clip(description || firstBodyLine(text, bodyStart) || "(empty)"),
+    description: clip((hasDescription ? description : firstBodyLine(text, bodyStart)) || "(empty)"),
     file: fileName,
   };
+  Object.defineProperty(item, ITEM_HAS_NAME, { value: hasName, enumerable: false });
+  Object.defineProperty(item, ITEM_HAS_DESCRIPTION, {
+    value: hasDescription,
+    enumerable: false,
+  });
+  return item;
+}
+
+function hasFrontmatterName(item: MemoryItem): boolean {
+  return (item as ItemWithFrontmatter)[ITEM_HAS_NAME] === true;
+}
+
+function hasFrontmatterDescription(item: MemoryItem): boolean {
+  return (item as ItemWithFrontmatter)[ITEM_HAS_DESCRIPTION] === true;
+}
+
+function missingFrontmatterWarning(groups: MemoryGroup[]): string {
+  const missing = groups.flatMap((group) =>
+    group.items.flatMap((item) => {
+      const fields: string[] = [];
+      if (!hasFrontmatterName(item)) fields.push("name");
+      if (!hasFrontmatterDescription(item)) fields.push("description");
+      return fields.length > 0 ? [`${item.file} (${fields.join(", ")})`] : [];
+    }),
+  );
+  return missing.length > 0 ? `\n\nMissing frontmatter: ${missing.join(", ")}` : "";
 }
 
 export function readMemoryItem(file: string, fileName = basename(file)): MemoryItem {
@@ -1132,6 +1171,59 @@ export function memorySection(cwd: string, options: MemorySectionOptions = {}): 
   return buildMemorySection(cwd, groups, agentDir, options.stopAt);
 }
 
+const MEMORY_FRONTMATTER_HINT =
+  "pi-memory: memory files need frontmatter with a non-empty name and description:\n---\nname: <short name>\ndescription: <what it is + when to read>\n---\n<body>\nRewrite the file with this frontmatter.";
+
+function memoryFrontmatterIssue(content: string): string | null {
+  const lines = content.replace(/^\uFEFF/, "").split(/\r?\n/);
+  if (lines[0]?.trim() !== "---") return "missing frontmatter";
+  let end = -1;
+  for (let i = 1; i < lines.length; i += 1) {
+    if (lines[i]?.trim() === "---") {
+      end = i;
+      break;
+    }
+  }
+  if (end < 0) return "missing closing ---";
+  let name = "";
+  let description = "";
+  for (let i = 1; i < end; i += 1) {
+    const match = /^([A-Za-z0-9_-]+)\s*:\s*(.*)$/.exec(lines[i] ?? "");
+    if (match?.[1] === "name") {
+      name = (match[2] ?? "").trim().replace(/^["']|["']$/g, "");
+    } else if (match?.[1] === "description") {
+      description = (match[2] ?? "").trim().replace(/^["']|["']$/g, "");
+    }
+  }
+  if (isMissingFieldValue(name)) return "missing name";
+  if (isMissingFieldValue(description)) return "missing description";
+  return null;
+}
+
+function isMemoryFilePath(path: string, cwd: string): boolean {
+  const resolved = resolveToolPath(path, cwd).replaceAll("\\", "/");
+  const parts = resolved.split("/");
+  const file = parts.at(-1) ?? "";
+  const parent = parts.at(-2) ?? "";
+  return (
+    foldCase(parent) === "pi-memory" &&
+    file.toLowerCase().endsWith(".md") &&
+    !foldCase(resolved).includes("/cache/pi-memory/")
+  );
+}
+
+function applyMemoryEdits(
+  text: string,
+  edits: Array<{ oldText: string; newText: string }>,
+): string | null {
+  let out = text;
+  for (const edit of edits) {
+    if (!out.includes(edit.oldText)) return null;
+    out = out.replace(edit.oldText, edit.newText);
+  }
+  return out;
+}
+
 interface EntryGroup {
   dir: string;
   level: MemoryLevel;
@@ -1168,6 +1260,28 @@ export default function workspaceMemory(pi: ExtensionAPI) {
     if (isToolCallEventType("write", event) || isToolCallEventType("edit", event)) {
       const reason = cacheWriteRefusal(event.input.path, ctx.cwd);
       if (reason !== null) return { block: true, reason };
+      if (isMemoryFilePath(event.input.path, ctx.cwd)) {
+        let content: string | null = null;
+        if (isToolCallEventType("write", event)) {
+          content = event.input.content;
+        } else {
+          try {
+            const existing = readFileSync(resolveToolPath(event.input.path, ctx.cwd), "utf-8");
+            content = applyMemoryEdits(existing, event.input.edits);
+          } catch {
+            content = null;
+          }
+        }
+        if (content !== null) {
+          const issue = memoryFrontmatterIssue(content);
+          if (issue !== null) {
+            return {
+              block: true,
+              reason: `${MEMORY_FRONTMATTER_HINT} (${issue}; nothing was written.)`,
+            };
+          }
+        }
+      }
     }
   });
 
@@ -1258,11 +1372,12 @@ export default function workspaceMemory(pi: ExtensionAPI) {
           (group) =>
             `${group.dir.replace(/\\/g, "/")}:\n${group.items.map((item) => `  ${item.file}`).join("\n")}`,
         );
-        ctx.ui.notify(lines.join("\n"), "info");
+        const warning = missingFrontmatterWarning(groups);
+        ctx.ui.notify(`${lines.join("\n")}${warning}`, "info");
         return;
       }
       pi.appendEntry(PREVIEW_TYPE, {
-        text: buildMemorySection(ctx.cwd, groups, getAgentDir()),
+        text: `${buildMemorySection(ctx.cwd, groups, getAgentDir())}${missingFrontmatterWarning(groups)}`,
       });
     },
   });

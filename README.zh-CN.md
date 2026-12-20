@@ -80,6 +80,7 @@ Focus: build.md, deploy.md
 ## 创建与写入
 
 - 会话开始**不会**自动建任何目录；第一次真正要记东西时，模型用内置 `write` 新建 `pi-memory/<名字>.md`（`write` 会自动建目录）。
+- 通过 `write`/`edit` 工具写/改 `pi-memory/*.md` 时会检查 frontmatter：必须有非空的 `name` 和 `description`；缺失、为空或写成 block 形式会被拒绝，拒绝理由里给出 frontmatter 模板，模型可据此重试。已有文件缺这些字段时仍使用文件名/正文第一行兜底，`/memory` 会把它们列在 `Missing frontmatter` 下。
 - 扩展自己从不写记忆文件，只读；唯一维护的是 `~/.pi/agent/cache/pi-memory/` 下的派生索引缓存。
 - 默认写**当前工作目录**的 `pi-memory/`；只有你明确说"写到全局 / 所有项目共用"时才写 `~/.pi/agent/pi-memory/`。
 - 父目录级的 `pi-memory/` 会被发现和列出，但默认不往那里写。

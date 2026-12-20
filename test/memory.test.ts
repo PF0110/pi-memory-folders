@@ -980,4 +980,90 @@ describe("workspaceMemory", () => {
     expect(focusNames(groups, "数据库用什么")).toContain("db.md");
     expect(focusNames(groups, "环境变量怎么配置")).toContain("env.md");
   });
+
+  it("blocks memory writes without frontmatter name or description", () => {
+    const { project } = memoryProject(1);
+    const { pi, handlers } = createMockPi();
+    workspaceMemory(pi);
+    const write = (path: string, content: string) =>
+      handlers.tool_call(
+        { toolCallId: "w", toolName: "write", input: { path, content } },
+        { cwd: project },
+      );
+
+    const blocked = write(join(project, "pi-memory", "new.md"), "body only");
+    expect(blocked.block).toBe(true);
+    expect(blocked.reason).toContain("missing frontmatter");
+    expect(blocked.reason).toContain("description:");
+    const noName = write(
+      join(project, "pi-memory", "new.md"),
+      "---\ndescription: when to read\n---\nbody",
+    );
+    expect(noName.block).toBe(true);
+    expect(noName.reason).toContain("missing name");
+    expect(
+      write(join(project, "pi-memory", "new.md"), "---\nname: x\ndescription: |\n---\nbody").block,
+    ).toBe(true);
+    expect(
+      write(
+        join(project, "pi-memory", "new.md"),
+        "---\nname: x\ndescription: when to read\n---\nbody",
+      ),
+    ).toBeUndefined();
+    expect(write(join(project, "notes.md"), "body only")).toBeUndefined();
+  });
+
+  it("validates edits against the resulting memory content", () => {
+    const { project } = memoryProject(1);
+    writeFileSync(join(project, "pi-memory", "legacy.md"), "legacy body\n", "utf-8");
+    writeFileSync(
+      join(project, "pi-memory", "valid.md"),
+      "---\nname: valid\ndescription: keep me\n---\nbody\n",
+      "utf-8",
+    );
+    const { pi, handlers } = createMockPi();
+    workspaceMemory(pi);
+    const edit = (path: string, oldText: string, newText: string) =>
+      handlers.tool_call(
+        { toolCallId: "e", toolName: "edit", input: { path, edits: [{ oldText, newText }] } },
+        { cwd: project },
+      );
+
+    expect(edit(join(project, "pi-memory", "legacy.md"), "legacy body", "new body").block).toBe(
+      true,
+    );
+    expect(
+      edit(
+        join(project, "pi-memory", "legacy.md"),
+        "legacy body",
+        "---\nname: legacy\ndescription: when to read\n---\nlegacy body",
+      ),
+    ).toBeUndefined();
+    expect(edit(join(project, "pi-memory", "valid.md"), "body", "new body")).toBeUndefined();
+    expect(
+      edit(join(project, "pi-memory", "valid.md"), "description: keep me", "description: ").block,
+    ).toBe(true);
+    expect(edit(join(project, "pi-memory", "valid.md"), "name: valid", "name: ").block).toBe(true);
+  });
+
+  it("warns in /memory about files without frontmatter name or description", async () => {
+    const { project } = memoryProject(1);
+    writeFileSync(join(project, "pi-memory", "legacy.md"), "legacy body\n", "utf-8");
+    writeFileSync(
+      join(project, "pi-memory", "nameless.md"),
+      "---\ndescription: has description\n---\nbody\n",
+      "utf-8",
+    );
+    const { pi, commands, appendEntry } = createMockPi();
+    workspaceMemory(pi);
+
+    await commands.memory.handler("", { cwd: project, ui: { notify: vi.fn() } });
+
+    expect(appendEntry).toHaveBeenCalledTimes(1);
+    const data = appendEntry.mock.calls[0]?.[1] as { text: string };
+    expect(data.text).toContain("Missing frontmatter:");
+    expect(data.text).toContain("legacy.md (name, description)");
+    expect(data.text).toContain("nameless.md (name)");
+    expect(data.text).not.toContain("memory-00.md (");
+  });
 });

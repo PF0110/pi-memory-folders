@@ -80,6 +80,7 @@ The startup banner's `[Context]` section lists only Pi's core context files (`AG
 ## Creating and writing
 
 - Nothing is created automatically at session start; when the model actually needs to remember something, it writes `pi-memory/<name>.md` with the built-in `write` tool (`write` creates the folder).
+- Writes and edits to `pi-memory/*.md` through the `write`/`edit` tools are checked: non-empty frontmatter `name` and `description` are required. A missing, empty, or block-style field is refused, and the reason shows the frontmatter template so the model can retry. Existing files without those fields still use the filename/first body line fallbacks, and `/memory` lists them under `Missing frontmatter`.
 - The extension itself never writes memory files; it only reads. The derived index cache under `~/.pi/agent/cache/pi-memory/` is the only file it maintains.
 - By default memories go to the **current working directory's** `pi-memory/`; only when you explicitly ask for a memory shared across projects does the model write to `~/.pi/agent/pi-memory/`.
 - Parent-level `pi-memory/` folders are discovered and listed but never written to by default.
