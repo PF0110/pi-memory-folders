@@ -460,6 +460,25 @@ describe("scan cache", () => {
       { timeout: 3000, interval: 20 },
     );
   });
+
+  it("does not cache an async scan that raced with a watcher event", async () => {
+    const { root, agentDir, project } = memoryProject(0);
+    const dir = join(project, "pi-memory");
+    for (let i = 0; i < 1200; i += 1) {
+      writeMemoryFile(dir, `m-${String(i).padStart(4, "0")}.md`, `m ${i}`, `desc ${i}`);
+    }
+    resetMemoryScanCache();
+
+    const pending = memoryGroupsAsync(project, agentDir, root);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    writeMemoryFile(dir, "m-0000.md", "m 0", "updated description");
+    await pending;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    const groups = await memoryGroupsAsync(project, agentDir, root);
+    const item = groups.flatMap((group) => group.items).find((entry) => entry.file === "m-0000.md");
+    expect(item?.description).toBe("updated description");
+  });
 });
 
 describe("index-cache path handling", () => {
@@ -1021,6 +1040,16 @@ describe("workspaceMemory", () => {
       "---\nname: valid\ndescription: keep me\n---\nbody\n",
       "utf-8",
     );
+    writeFileSync(
+      join(project, "pi-memory", "crlf.md"),
+      "---\r\nname: crlf\r\ndescription: keep\r\n---\r\nbody\r\n",
+      "utf-8",
+    );
+    writeFileSync(
+      join(project, "pi-memory", "dollar.md"),
+      "---\nname: dollar\ndescription: keep me\n---\nbody\n",
+      "utf-8",
+    );
     const { pi, handlers } = createMockPi();
     workspaceMemory(pi);
     const edit = (path: string, oldText: string, newText: string) =>
@@ -1044,6 +1073,10 @@ describe("workspaceMemory", () => {
       edit(join(project, "pi-memory", "valid.md"), "description: keep me", "description: ").block,
     ).toBe(true);
     expect(edit(join(project, "pi-memory", "valid.md"), "name: valid", "name: ").block).toBe(true);
+    expect(edit(join(project, "pi-memory", "crlf.md"), "description: keep\n", "").block).toBe(true);
+    expect(
+      edit(join(project, "pi-memory", "dollar.md"), "description: keep me", "description: $'"),
+    ).toBeUndefined();
   });
 
   it("warns in /memory about files without frontmatter name or description", async () => {

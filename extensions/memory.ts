@@ -189,7 +189,11 @@ const scanStats: ScanStats = { hits: 0, misses: 0, reads: 0, watcherEvents: 0 };
 const indexFileCache = new Map<string, { content: string; generation: number }>();
 const sectionCache = new Map<string, { generation: number; epoch: number; text: string }>();
 const groupsCache = new Map<string, { generation: number; groups: MemoryGroup[] }>();
+const unstableGroups = new WeakSet<MemoryGroup[]>();
 let cacheGeneration = 0;
+// Bumped only by watcher callbacks, so an async scan can tell whether files
+// changed while it was reading and must not cache its mixed result.
+let watchEpoch = 0;
 // Bumped by every full validation pass. Section text is rebuilt then, so a
 // deleted index file is noticed and rewritten at least once per validation.
 let validationEpoch = 0;
@@ -216,6 +220,7 @@ export function resetMemoryScanCache(): void {
   sectionCache.clear();
   groupsCache.clear();
   cacheGeneration = 0;
+  watchEpoch = 0;
   validationEpoch = 0;
   cachedAgentDir = undefined;
   lastSection = undefined;
@@ -242,6 +247,7 @@ function ensureWatcher(dir: string): void {
   try {
     const watcher = watch(dir, { persistent: false }, () => {
       scanStats.watcherEvents += 1;
+      watchEpoch += 1;
       cacheGeneration += 1;
       dirCache.delete(dir);
       const prefix = dir.endsWith(sep) ? dir : `${dir}${sep}`;
@@ -751,6 +757,7 @@ export async function memoryGroupsAsync(
     if (cached && cached.generation === cacheGeneration) return cached.groups;
   }
   try {
+    const watchBefore = watchEpoch;
     const groups = await Promise.all(
       discoverMemoryDirs(cwd, agentDir, stopAt).map(async ({ dir, level }) => {
         const names = listNames(dir, validate);
@@ -761,7 +768,14 @@ export async function memoryGroupsAsync(
       }),
     );
     const filtered = groups.filter((group) => group.items.length > 0);
-    storeGroups(key, cwd, agentDir, stopAt, filtered);
+    if (watchEpoch === watchBefore) {
+      storeGroups(key, cwd, agentDir, stopAt, filtered);
+    } else {
+      // A watcher fired while we were reading: this snapshot may be mixed.
+      groupsCache.delete(key);
+      lastGroups = undefined;
+      unstableGroups.add(filtered);
+    }
     return filtered;
   } finally {
     finishValidation(validate);
@@ -1054,8 +1068,10 @@ function buildMemorySection(
 ): string {
   const key = `${cwd}|${agentDir}|${stopAt ?? ""}`;
   const total = groups.reduce((sum, group) => sum + group.items.length, 0);
-  const cached = sectionCache.get(key);
+  const unstable = unstableGroups.has(groups);
+  const cached = unstable ? undefined : sectionCache.get(key);
   if (
+    !unstable &&
     cached &&
     cached.generation === cacheGeneration &&
     cached.epoch === validationEpoch &&
@@ -1083,7 +1099,18 @@ function buildMemorySection(
   }
   // Do not cache the empty state: no watcher exists for a folder that was not
   // there yet, so a cached NO_FILES would hide the first memory for five minutes.
-  if (groups.length > 0) {
+  // Also do not cache a scan that raced with a watcher event.
+  if (unstable) {
+    sectionCache.delete(key);
+    if (
+      lastSection &&
+      lastSection.cwd === cwd &&
+      lastSection.agentDir === agentDir &&
+      lastSection.stopAt === (stopAt ?? "")
+    ) {
+      lastSection = undefined;
+    }
+  } else if (groups.length > 0) {
     sectionCache.set(key, { generation: cacheGeneration, epoch: validationEpoch, text });
     lastSection = {
       cwd,
@@ -1212,14 +1239,31 @@ function isMemoryFilePath(path: string, cwd: string): boolean {
   );
 }
 
+function normalizeEditText(text: string): string {
+  return text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+}
+
 function applyMemoryEdits(
   text: string,
   edits: Array<{ oldText: string; newText: string }>,
 ): string | null {
-  let out = text;
+  // Mirror Pi's edit tool: normalize BOM/CRLF, match every oldText against the
+  // original content, then splice non-overlapping ranges from the end. Using
+  // slices avoids String.replace's "$" replacement-pattern semantics.
+  const base = normalizeEditText(text);
+  const ranges: Array<{ start: number; end: number; newText: string }> = [];
   for (const edit of edits) {
-    if (!out.includes(edit.oldText)) return null;
-    out = out.replace(edit.oldText, edit.newText);
+    const oldText = normalizeEditText(edit.oldText);
+    if (!oldText) return null;
+    const start = base.indexOf(oldText);
+    if (start < 0 || base.indexOf(oldText, start + 1) >= 0) return null;
+    const end = start + oldText.length;
+    if (ranges.some((range) => start < range.end && end > range.start)) return null;
+    ranges.push({ start, end, newText: normalizeEditText(edit.newText) });
+  }
+  let out = base;
+  for (const range of ranges.sort((a, b) => b.start - a.start)) {
+    out = out.slice(0, range.start) + range.newText + out.slice(range.end);
   }
   return out;
 }
