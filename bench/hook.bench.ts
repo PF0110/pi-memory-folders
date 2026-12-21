@@ -4,10 +4,9 @@ import { join } from "node:path";
 import { afterAll, bench, describe } from "vitest";
 
 import {
+  buildMemorySection,
   focusNames,
-  memoryGroups,
   memoryGroupsAsync,
-  memorySection,
   resetMemoryScanCache,
 } from "../extensions/memory.js";
 
@@ -25,25 +24,25 @@ for (let i = 0; i < 1000; i += 1) {
 
 const prompt = "构建命令是什么";
 
+async function section(): Promise<string> {
+  const groups = await memoryGroupsAsync(project, agentDir, root);
+  return buildMemorySection(project, groups, agentDir, root);
+}
+
 describe("warm hook components (1000 memories)", () => {
-  bench("groups cache hit", () => {
-    memoryGroups(project, agentDir, root);
+  bench("groups cache hit", async () => {
+    await memoryGroupsAsync(project, agentDir, root);
   });
-  bench("menu cache hit", () => {
-    memorySection(project, { agentDir, stopAt: root });
+  bench("menu cache hit", async () => {
+    await section();
   });
-  bench("focus names", () => {
-    const groups = memoryGroups(project, agentDir, root);
-    focusNames(groups, prompt);
-  });
-  bench("full hook", () => {
-    const groups = memoryGroups(project, agentDir, root);
-    memorySection(project, { agentDir, stopAt: root });
-    focusNames(groups, prompt);
-  });
-  bench("full hook (async)", async () => {
+  bench("focus names", async () => {
     const groups = await memoryGroupsAsync(project, agentDir, root);
-    memorySection(project, { agentDir, stopAt: root });
+    focusNames(groups, prompt);
+  });
+  bench("full hook", async () => {
+    const groups = await memoryGroupsAsync(project, agentDir, root);
+    await section();
     focusNames(groups, prompt);
   });
 });

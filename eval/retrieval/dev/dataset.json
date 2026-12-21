@@ -1,0 +1,6464 @@
+{
+  "name": "dev",
+  "version": 1,
+  "memories": [
+    {
+      "file": "harbor-build.md",
+      "name": "harbor 构建命令",
+      "description": "harbor 构建命令（构建、编译）；需要编译或打包时读",
+      "body": "记录：harbor 的构建命令对应值是 H1-build-126，涉及构建、编译、打包。"
+    },
+    {
+      "file": "harbor-deploy.md",
+      "name": "harbor deployment",
+      "description": "harbor deployment (deploy, ship); read when you deploy or ship",
+      "body": "Note: harbor deployment is H1-deploy-241; used for deploy, ship, rollout."
+    },
+    {
+      "file": "harbor-test.md",
+      "name": "harbor test command",
+      "description": "harbor test command (test, unit); read when you run tests",
+      "body": "Background text copied from an old page without useful keywords. Background text copied from an old page without useful keywords. Background text copied from an old page without useful keywords. Note: harbor test command is H1-test-954; used for test, unit, run."
+    },
+    {
+      "file": "harbor-config.md",
+      "name": "harbor config file",
+      "description": "harbor config file (config, settings); read when you change config",
+      "body": "Note: harbor config file is H1-config-698; used for config, settings, file."
+    },
+    {
+      "file": "harbor-database.md",
+      "name": "harbor 数据库",
+      "description": "harbor 数据库（数据库、连接）；需要连接数据库或查端口时读",
+      "body": "记录：harbor 的数据库对应值是 H1-database-767，涉及数据库、连接、端口。"
+    },
+    {
+      "file": "harbor-api.md",
+      "name": "harbor 记录 808",
+      "description": "项目记录；需要时读",
+      "body": "记录：harbor 的接口约定对应值是 H1-api-345，涉及接口、API、前缀。"
+    },
+    {
+      "file": "harbor-auth.md",
+      "name": "harbor authentication",
+      "description": "harbor authentication (auth, login); read when you change auth",
+      "body": "Note: harbor authentication is H1-auth-485; used for auth, login, authentication."
+    },
+    {
+      "file": "harbor-cache.md",
+      "name": "harbor 缓存",
+      "description": "harbor 缓存（缓存、过期）；需要清缓存或改过期时读",
+      "body": "记录：harbor 的缓存对应值是 H1-cache-134，涉及缓存、过期、TTL。"
+    },
+    {
+      "file": "harbor-queue.md",
+      "name": "harbor 消息队列",
+      "description": "harbor 消息队列（队列、消息）；需要查队列或改异步时读",
+      "body": "记录：harbor 的消息队列对应值是 H1-queue-160，涉及队列、消息、异步。"
+    },
+    {
+      "file": "harbor-cron.md",
+      "name": "harbor 定时任务",
+      "description": "harbor 定时任务（定时、任务）；需要改定时或调度时读",
+      "body": "记录：harbor 的定时任务对应值是 H1-cron-389，涉及定时、任务、调度。"
+    },
+    {
+      "file": "harbor-storage.md",
+      "name": "harbor object storage",
+      "description": "harbor object storage (storage, bucket); read when you handle attachments",
+      "body": "Note: harbor object storage is H1-storage-263; used for storage, bucket, attachment."
+    },
+    {
+      "file": "harbor-upload.md",
+      "name": "harbor upload limit",
+      "description": "harbor upload limit (upload, size); read when you change uploads",
+      "body": "Note: harbor upload limit is H1-upload-135; used for upload, size, limit."
+    },
+    {
+      "file": "harbor-error.md",
+      "name": "harbor 记录 284",
+      "description": "项目记录；需要时读",
+      "body": "记录：harbor 的错误码对应值是 H1-error-647，涉及错误、错误码、异常。"
+    },
+    {
+      "file": "harbor-logging.md",
+      "name": "harbor logging",
+      "description": "harbor logging (log, logging); read when you check logs",
+      "body": "Note: harbor logging is H1-logging-958; used for log, logging, level."
+    },
+    {
+      "file": "harbor-metrics.md",
+      "name": "harbor 监控指标",
+      "description": "harbor 监控指标（监控、指标）；需要看监控或配告警时读",
+      "body": "记录：harbor 的监控指标对应值是 H1-metrics-176，涉及监控、指标、告警。"
+    },
+    {
+      "file": "harbor-backup.md",
+      "name": "harbor 备份",
+      "description": "harbor 备份（备份、恢复）；需要备份或恢复数据时读",
+      "body": "记录：harbor 的备份对应值是 H1-backup-988，涉及备份、恢复、快照。"
+    },
+    {
+      "file": "harbor-migration.md",
+      "name": "harbor 数据迁移",
+      "description": "harbor 数据迁移（迁移、升级）；需要做迁移或改表结构时读",
+      "body": "记录：harbor 的数据迁移对应值是 H1-migration-930，涉及迁移、升级、表结构。"
+    },
+    {
+      "file": "harbor-dependency.md",
+      "name": "harbor 依赖管理",
+      "description": "harbor 依赖管理（依赖、包管理）；需要装依赖或改版本时读",
+      "body": "记录：harbor 的依赖管理对应值是 H1-dependency-932，涉及依赖、包管理、版本。"
+    },
+    {
+      "file": "harbor-release.md",
+      "name": "harbor release",
+      "description": "harbor release (release, version); read when you release versions",
+      "body": "Note: harbor release is H1-release-195; used for release, version, tag."
+    },
+    {
+      "file": "harbor-security.md",
+      "name": "harbor notes 556",
+      "description": "Project notes; read when needed",
+      "body": "Note: harbor security is H1-security-286; used for security, secret, encryption."
+    },
+    {
+      "file": "harbor-network.md",
+      "name": "harbor notes 392",
+      "description": "Project notes; read when needed",
+      "body": "Note: harbor network proxy is H1-network-767; used for network, proxy, port."
+    },
+    {
+      "file": "harbor-dns.md",
+      "name": "harbor 域名解析",
+      "description": "harbor 域名解析（域名、DNS）；需要改域名或解析时读",
+      "body": "记录：harbor 的域名解析对应值是 H1-dns-655，涉及域名、DNS、解析。"
+    },
+    {
+      "file": "harbor-tls.md",
+      "name": "harbor TLS certificates",
+      "description": "harbor TLS certificates (tls, certificate); read when you renew certs",
+      "body": "Note: harbor TLS certificates is H1-tls-346; used for tls, certificate, https."
+    },
+    {
+      "file": "harbor-container.md",
+      "name": "harbor 记录 171",
+      "description": "项目记录；需要时读",
+      "body": "记录：harbor 的容器编排对应值是 H1-container-604，涉及容器、Docker、编排。"
+    },
+    {
+      "file": "harbor-ci.md",
+      "name": "harbor CI pipeline",
+      "description": "harbor CI pipeline (ci, pipeline); read when you change CI",
+      "body": "Background text copied from an old page without useful keywords. Background text copied from an old page without useful keywords. Background text copied from an old page without useful keywords. Note: harbor CI pipeline is H1-ci-568; used for ci, pipeline, runner."
+    },
+    {
+      "file": "harbor-lint.md",
+      "name": "harbor 代码检查",
+      "description": "harbor 代码检查（检查、lint）；需要改 lint 或检查时读",
+      "body": "记录：harbor 的代码检查对应值是 H1-lint-879，涉及检查、lint、规则。"
+    },
+    {
+      "file": "harbor-format.md",
+      "name": "harbor formatter",
+      "description": "harbor formatter (format, formatter); read when you format code",
+      "body": "Note: harbor formatter is H1-format-739; used for format, formatter, width."
+    },
+    {
+      "file": "harbor-docs.md",
+      "name": "harbor 文档",
+      "description": "harbor 文档（文档、说明）；需要查文档或写手册时读",
+      "body": "记录：harbor 的文档对应值是 H1-docs-589，涉及文档、说明、手册。"
+    },
+    {
+      "file": "harbor-i18n.md",
+      "name": "harbor 国际化文案",
+      "description": "harbor 国际化文案（文案、国际化）；需要加文案或翻译时读",
+      "body": "记录：harbor 的国际化文案对应值是 H1-i18n-836，涉及文案、国际化、翻译。"
+    },
+    {
+      "file": "harbor-billing.md",
+      "name": "harbor billing",
+      "description": "harbor billing (billing, price); read when you check billing",
+      "body": "Note: harbor billing is H1-billing-491; used for billing, price, charge."
+    },
+    {
+      "file": "harbor-invoice.md",
+      "name": "harbor invoice",
+      "description": "harbor invoice (invoice, tax); read when you issue invoices",
+      "body": "Note: harbor invoice is H1-invoice-312; used for invoice, tax, receipt."
+    },
+    {
+      "file": "harbor-order.md",
+      "name": "harbor order",
+      "description": "harbor order (order, checkout); read when you check orders",
+      "body": "Note: harbor order is H1-order-481; used for order, checkout, status."
+    },
+    {
+      "file": "harbor-inventory.md",
+      "name": "harbor inventory",
+      "description": "harbor inventory (inventory, stock); read when you change stock",
+      "body": "Note: harbor inventory is H1-inventory-372; used for inventory, stock, warehouse."
+    },
+    {
+      "file": "harbor-shipping.md",
+      "name": "harbor 物流",
+      "description": "harbor 物流（物流、快递）；需要查物流或快递时读",
+      "body": "记录：harbor 的物流对应值是 H1-shipping-633，涉及物流、快递、轨迹。"
+    },
+    {
+      "file": "harbor-report.md",
+      "name": "harbor report",
+      "description": "harbor report (report, export); read when you export reports",
+      "body": "Note: harbor report is H1-report-176; used for report, export, stats."
+    },
+    {
+      "file": "harbor-notification.md",
+      "name": "harbor 通知",
+      "description": "harbor 通知（通知、推送）；需要发通知或推送时读",
+      "body": "记录：harbor 的通知对应值是 H1-notification-647，涉及通知、推送、提醒。"
+    },
+    {
+      "file": "harbor-search.md",
+      "name": "harbor 记录 896",
+      "description": "项目记录；需要时读",
+      "body": "记录：harbor 的搜索对应值是 H1-search-880，涉及搜索、索引、查询。"
+    },
+    {
+      "file": "harbor-permission.md",
+      "name": "harbor permission",
+      "description": "harbor permission (permission, role); read when you change roles",
+      "body": "Note: harbor permission is H1-permission-739; used for permission, role, access."
+    },
+    {
+      "file": "harbor-session.md",
+      "name": "harbor 会话",
+      "description": "harbor 会话（会话、登录态）；需要改会话或登录态时读",
+      "body": "记录：harbor 的会话对应值是 H1-session-926，涉及会话、登录态、过期。"
+    },
+    {
+      "file": "harbor-token.md",
+      "name": "harbor 令牌",
+      "description": "harbor 令牌（令牌、过期）；需要刷新令牌或过期时读",
+      "body": "记录：harbor 的令牌对应值是 H1-token-713，涉及令牌、过期、刷新。"
+    },
+    {
+      "file": "indigo-build.md",
+      "name": "indigo build command",
+      "description": "indigo build command (build, compile); read when you build or compile",
+      "body": "Note: indigo build command is I4-build-362; used for build, compile, bundle."
+    },
+    {
+      "file": "indigo-deploy.md",
+      "name": "indigo deployment",
+      "description": "indigo deployment (deploy, ship); read when you deploy or ship",
+      "body": "Note: indigo deployment is I4-deploy-154; used for deploy, ship, rollout."
+    },
+    {
+      "file": "indigo-test.md",
+      "name": "indigo 记录 530",
+      "description": "项目记录；需要时读",
+      "body": "记录：indigo 的测试命令对应值是 I4-test-238，涉及测试、单测、跑测试。"
+    },
+    {
+      "file": "indigo-config.md",
+      "name": "indigo config file",
+      "description": "indigo config file (config, settings); read when you change config",
+      "body": "Note: indigo config file is I4-config-974; used for config, settings, file."
+    },
+    {
+      "file": "indigo-database.md",
+      "name": "indigo database",
+      "description": "indigo database (database, connection); read when you connect to DB",
+      "body": "Note: indigo database is I4-database-451; used for database, connection, port."
+    },
+    {
+      "file": "indigo-api.md",
+      "name": "indigo notes 971",
+      "description": "Project notes; read when needed",
+      "body": "Background text copied from an old page without useful keywords. Background text copied from an old page without useful keywords. Background text copied from an old page without useful keywords. Note: indigo API contract is I4-api-669; used for api, endpoint, prefix."
+    },
+    {
+      "file": "indigo-auth.md",
+      "name": "indigo 登录鉴权",
+      "description": "indigo 登录鉴权（鉴权、登录）；需要改登录或鉴权时读",
+      "body": "记录：indigo 的登录鉴权对应值是 I4-auth-384，涉及鉴权、登录、认证。"
+    },
+    {
+      "file": "indigo-cache.md",
+      "name": "indigo 缓存",
+      "description": "indigo 缓存（缓存、过期）；需要清缓存或改过期时读",
+      "body": "记录：indigo 的缓存对应值是 I4-cache-386，涉及缓存、过期、TTL。"
+    },
+    {
+      "file": "indigo-queue.md",
+      "name": "indigo 消息队列",
+      "description": "indigo 消息队列（队列、消息）；需要查队列或改异步时读",
+      "body": "记录：indigo 的消息队列对应值是 I4-queue-114，涉及队列、消息、异步。"
+    },
+    {
+      "file": "indigo-cron.md",
+      "name": "indigo 定时任务",
+      "description": "indigo 定时任务（定时、任务）；需要改定时或调度时读",
+      "body": "记录：indigo 的定时任务对应值是 I4-cron-275，涉及定时、任务、调度。"
+    },
+    {
+      "file": "indigo-storage.md",
+      "name": "indigo object storage",
+      "description": "indigo object storage (storage, bucket); read when you handle attachments",
+      "body": "Note: indigo object storage is I4-storage-662; used for storage, bucket, attachment."
+    },
+    {
+      "file": "indigo-upload.md",
+      "name": "indigo upload limit",
+      "description": "indigo upload limit (upload, size); read when you change uploads",
+      "body": "Note: indigo upload limit is I4-upload-233; used for upload, size, limit."
+    },
+    {
+      "file": "indigo-error.md",
+      "name": "indigo error codes",
+      "description": "indigo error codes (error, code); read when you debug errors",
+      "body": "Note: indigo error codes is I4-error-292; used for error, code, exception."
+    },
+    {
+      "file": "indigo-logging.md",
+      "name": "indigo 记录 625",
+      "description": "项目记录；需要时读",
+      "body": "记录：indigo 的日志对应值是 I4-logging-146，涉及日志、输出、级别。"
+    },
+    {
+      "file": "indigo-metrics.md",
+      "name": "indigo metrics",
+      "description": "indigo metrics (metrics, monitor); read when you view metrics",
+      "body": "Note: indigo metrics is I4-metrics-164; used for metrics, monitor, alert."
+    },
+    {
+      "file": "indigo-backup.md",
+      "name": "indigo notes 527",
+      "description": "Project notes; read when needed",
+      "body": "Note: indigo backup is I4-backup-866; used for backup, restore, snapshot."
+    },
+    {
+      "file": "indigo-migration.md",
+      "name": "indigo data migration",
+      "description": "indigo data migration (migration, schema); read when you run migrations",
+      "body": "Note: indigo data migration is I4-migration-395; used for migration, schema, upgrade."
+    },
+    {
+      "file": "indigo-dependency.md",
+      "name": "indigo dependency management",
+      "description": "indigo dependency management (dependency, package); read when you manage deps",
+      "body": "Note: indigo dependency management is I4-dependency-196; used for dependency, package, version."
+    },
+    {
+      "file": "indigo-release.md",
+      "name": "indigo release",
+      "description": "indigo release (release, version); read when you release versions",
+      "body": "Note: indigo release is I4-release-294; used for release, version, tag."
+    },
+    {
+      "file": "indigo-security.md",
+      "name": "indigo 安全",
+      "description": "indigo 安全（安全、密钥）；需要管密钥或加密时读",
+      "body": "记录：indigo 的安全对应值是 I4-security-856，涉及安全、密钥、加密。"
+    },
+    {
+      "file": "indigo-network.md",
+      "name": "indigo network proxy",
+      "description": "indigo network proxy (network, proxy); read when you configure proxy",
+      "body": "Background text copied from an old page without useful keywords. Background text copied from an old page without useful keywords. Background text copied from an old page without useful keywords. Note: indigo network proxy is I4-network-297; used for network, proxy, port."
+    },
+    {
+      "file": "indigo-dns.md",
+      "name": "indigo 记录 457",
+      "description": "项目记录；需要时读",
+      "body": "记录：indigo 的域名解析对应值是 I4-dns-152，涉及域名、DNS、解析。"
+    },
+    {
+      "file": "indigo-tls.md",
+      "name": "indigo notes 163",
+      "description": "Project notes; read when needed",
+      "body": "Note: indigo TLS certificates is I4-tls-923; used for tls, certificate, https."
+    },
+    {
+      "file": "indigo-container.md",
+      "name": "indigo 容器编排",
+      "description": "indigo 容器编排（容器、Docker）；需要起容器或编排时读",
+      "body": "记录：indigo 的容器编排对应值是 I4-container-532，涉及容器、Docker、编排。"
+    },
+    {
+      "file": "indigo-ci.md",
+      "name": "indigo 流水线",
+      "description": "indigo 流水线（流水线、CI）；需要改流水线或构建机时读",
+      "body": "记录：indigo 的流水线对应值是 I4-ci-374，涉及流水线、CI、构建机。"
+    },
+    {
+      "file": "indigo-lint.md",
+      "name": "indigo lint",
+      "description": "indigo lint (lint, check); read when you change lint",
+      "body": "Background text copied from an old page without useful keywords. Background text copied from an old page without useful keywords. Background text copied from an old page without useful keywords. Note: indigo lint is I4-lint-292; used for lint, check, rule."
+    },
+    {
+      "file": "indigo-format.md",
+      "name": "indigo formatter",
+      "description": "indigo formatter (format, formatter); read when you format code",
+      "body": "Note: indigo formatter is I4-format-539; used for format, formatter, width."
+    },
+    {
+      "file": "indigo-docs.md",
+      "name": "indigo 记录 766",
+      "description": "项目记录；需要时读",
+      "body": "记录：indigo 的文档对应值是 I4-docs-175，涉及文档、说明、手册。"
+    },
+    {
+      "file": "indigo-i18n.md",
+      "name": "indigo i18n",
+      "description": "indigo i18n (i18n, translation); read when you add copy",
+      "body": "Note: indigo i18n is I4-i18n-514; used for i18n, translation, locale."
+    },
+    {
+      "file": "indigo-billing.md",
+      "name": "indigo notes 722",
+      "description": "Project notes; read when needed",
+      "body": "Background text copied from an old page without useful keywords. Background text copied from an old page without useful keywords. Background text copied from an old page without useful keywords. Note: indigo billing is I4-billing-565; used for billing, price, charge."
+    },
+    {
+      "file": "indigo-invoice.md",
+      "name": "indigo invoice",
+      "description": "indigo invoice (invoice, tax); read when you issue invoices",
+      "body": "Note: indigo invoice is I4-invoice-954; used for invoice, tax, receipt."
+    },
+    {
+      "file": "indigo-order.md",
+      "name": "indigo 订单",
+      "description": "indigo 订单（订单、下单）；需要查订单或下单时读",
+      "body": "记录：indigo 的订单对应值是 I4-order-840，涉及订单、下单、状态。"
+    },
+    {
+      "file": "indigo-inventory.md",
+      "name": "indigo inventory",
+      "description": "indigo inventory (inventory, stock); read when you change stock",
+      "body": "Background text copied from an old page without useful keywords. Background text copied from an old page without useful keywords. Background text copied from an old page without useful keywords. Note: indigo inventory is I4-inventory-140; used for inventory, stock, warehouse."
+    },
+    {
+      "file": "indigo-shipping.md",
+      "name": "indigo shipping",
+      "description": "indigo shipping (shipping, logistics); read when you track parcels",
+      "body": "Note: indigo shipping is I4-shipping-678; used for shipping, logistics, tracking."
+    },
+    {
+      "file": "indigo-report.md",
+      "name": "indigo report",
+      "description": "indigo report (report, export); read when you export reports",
+      "body": "Note: indigo report is I4-report-472; used for report, export, stats."
+    },
+    {
+      "file": "indigo-notification.md",
+      "name": "indigo notification",
+      "description": "indigo notification (notification, push); read when you send notices",
+      "body": "Background text copied from an old page without useful keywords. Background text copied from an old page without useful keywords. Background text copied from an old page without useful keywords. Note: indigo notification is I4-notification-904; used for notification, push, notice."
+    },
+    {
+      "file": "indigo-search.md",
+      "name": "indigo 记录 473",
+      "description": "项目记录；需要时读",
+      "body": "记录：indigo 的搜索对应值是 I4-search-516，涉及搜索、索引、查询。"
+    },
+    {
+      "file": "indigo-permission.md",
+      "name": "indigo notes 485",
+      "description": "Project notes; read when needed",
+      "body": "Background text copied from an old page without useful keywords. Background text copied from an old page without useful keywords. Background text copied from an old page without useful keywords. Note: indigo permission is I4-permission-806; used for permission, role, access."
+    },
+    {
+      "file": "indigo-session.md",
+      "name": "indigo 会话",
+      "description": "indigo 会话（会话、登录态）；需要改会话或登录态时读",
+      "body": "这是一段拷贝来的背景文字，不包含任何关键词。这是一段拷贝来的背景文字，不包含任何关键词。这是一段拷贝来的背景文字，不包含任何关键词。记录：indigo 的会话对应值是 I4-session-322，涉及会话、登录态、过期。"
+    },
+    {
+      "file": "indigo-token.md",
+      "name": "indigo token",
+      "description": "indigo token (token, refresh); read when you refresh tokens",
+      "body": "Note: indigo token is I4-token-381; used for token, refresh, expiry."
+    },
+    {
+      "file": "juniper-build.md",
+      "name": "juniper 构建命令",
+      "description": "juniper 构建命令（构建、编译）；需要编译或打包时读",
+      "body": "记录：juniper 的构建命令对应值是 J2-build-137，涉及构建、编译、打包。"
+    },
+    {
+      "file": "juniper-deploy.md",
+      "name": "juniper 部署上线",
+      "description": "juniper 部署上线（部署、上线）；需要部署或上线时读",
+      "body": "这是一段拷贝来的背景文字，不包含任何关键词。这是一段拷贝来的背景文字，不包含任何关键词。这是一段拷贝来的背景文字，不包含任何关键词。记录：juniper 的部署上线对应值是 J2-deploy-708，涉及部署、上线、切换。"
+    },
+    {
+      "file": "juniper-test.md",
+      "name": "juniper test command",
+      "description": "juniper test command (test, unit); read when you run tests",
+      "body": "Note: juniper test command is J2-test-489; used for test, unit, run."
+    },
+    {
+      "file": "juniper-config.md",
+      "name": "juniper 配置文件",
+      "description": "juniper 配置文件（配置、设置）；需要改配置或找配置时读",
+      "body": "这是一段拷贝来的背景文字，不包含任何关键词。这是一段拷贝来的背景文字，不包含任何关键词。这是一段拷贝来的背景文字，不包含任何关键词。记录：juniper 的配置文件对应值是 J2-config-994，涉及配置、设置、配置文件。"
+    },
+    {
+      "file": "juniper-database.md",
+      "name": "juniper 数据库",
+      "description": "juniper 数据库（数据库、连接）；需要连接数据库或查端口时读",
+      "body": "记录：juniper 的数据库对应值是 J2-database-449，涉及数据库、连接、端口。"
+    },
+    {
+      "file": "juniper-api.md",
+      "name": "juniper API contract",
+      "description": "juniper API contract (api, endpoint); read when you call the API",
+      "body": "Note: juniper API contract is J2-api-978; used for api, endpoint, prefix."
+    },
+    {
+      "file": "juniper-auth.md",
+      "name": "juniper authentication",
+      "description": "juniper authentication (auth, login); read when you change auth",
+      "body": "Note: juniper authentication is J2-auth-735; used for auth, login, authentication."
+    },
+    {
+      "file": "juniper-cache.md",
+      "name": "juniper 缓存",
+      "description": "juniper 缓存（缓存、过期）；需要清缓存或改过期时读",
+      "body": "记录：juniper 的缓存对应值是 J2-cache-586，涉及缓存、过期、TTL。"
+    },
+    {
+      "file": "juniper-queue.md",
+      "name": "juniper 消息队列",
+      "description": "juniper 消息队列（队列、消息）；需要查队列或改异步时读",
+      "body": "记录：juniper 的消息队列对应值是 J2-queue-357，涉及队列、消息、异步。"
+    },
+    {
+      "file": "juniper-cron.md",
+      "name": "juniper cron job",
+      "description": "juniper cron job (cron, schedule); read when you change schedules",
+      "body": "Note: juniper cron job is J2-cron-320; used for cron, schedule, job."
+    },
+    {
+      "file": "juniper-storage.md",
+      "name": "juniper object storage",
+      "description": "juniper object storage (storage, bucket); read when you handle attachments",
+      "body": "Note: juniper object storage is J2-storage-525; used for storage, bucket, attachment."
+    },
+    {
+      "file": "juniper-upload.md",
+      "name": "juniper notes 72",
+      "description": "Project notes; read when needed",
+      "body": "Note: juniper upload limit is J2-upload-680; used for upload, size, limit."
+    },
+    {
+      "file": "juniper-error.md",
+      "name": "juniper error codes",
+      "description": "juniper error codes (error, code); read when you debug errors",
+      "body": "Note: juniper error codes is J2-error-679; used for error, code, exception."
+    },
+    {
+      "file": "juniper-logging.md",
+      "name": "juniper notes 582",
+      "description": "Project notes; read when needed",
+      "body": "Note: juniper logging is J2-logging-513; used for log, logging, level."
+    },
+    {
+      "file": "juniper-metrics.md",
+      "name": "juniper 记录 56",
+      "description": "项目记录；需要时读",
+      "body": "这是一段拷贝来的背景文字，不包含任何关键词。这是一段拷贝来的背景文字，不包含任何关键词。这是一段拷贝来的背景文字，不包含任何关键词。记录：juniper 的监控指标对应值是 J2-metrics-140，涉及监控、指标、告警。"
+    },
+    {
+      "file": "juniper-backup.md",
+      "name": "juniper backup",
+      "description": "juniper backup (backup, restore); read when you back up data",
+      "body": "Note: juniper backup is J2-backup-216; used for backup, restore, snapshot."
+    },
+    {
+      "file": "juniper-migration.md",
+      "name": "juniper data migration",
+      "description": "juniper data migration (migration, schema); read when you run migrations",
+      "body": "Note: juniper data migration is J2-migration-965; used for migration, schema, upgrade."
+    },
+    {
+      "file": "juniper-dependency.md",
+      "name": "juniper 记录 642",
+      "description": "项目记录；需要时读",
+      "body": "记录：juniper 的依赖管理对应值是 J2-dependency-841，涉及依赖、包管理、版本。"
+    },
+    {
+      "file": "juniper-release.md",
+      "name": "juniper notes 617",
+      "description": "Project notes; read when needed",
+      "body": "Background text copied from an old page without useful keywords. Background text copied from an old page without useful keywords. Background text copied from an old page without useful keywords. Note: juniper release is J2-release-607; used for release, version, tag."
+    },
+    {
+      "file": "juniper-security.md",
+      "name": "juniper notes 590",
+      "description": "Project notes; read when needed",
+      "body": "Background text copied from an old page without useful keywords. Background text copied from an old page without useful keywords. Background text copied from an old page without useful keywords. Note: juniper security is J2-security-936; used for security, secret, encryption."
+    },
+    {
+      "file": "juniper-network.md",
+      "name": "juniper 网络代理",
+      "description": "juniper 网络代理（网络、代理）；需要配网络或代理时读",
+      "body": "记录：juniper 的网络代理对应值是 J2-network-908，涉及网络、代理、端口。"
+    },
+    {
+      "file": "juniper-dns.md",
+      "name": "juniper 域名解析",
+      "description": "juniper 域名解析（域名、DNS）；需要改域名或解析时读",
+      "body": "记录：juniper 的域名解析对应值是 J2-dns-975，涉及域名、DNS、解析。"
+    },
+    {
+      "file": "juniper-tls.md",
+      "name": "juniper TLS certificates",
+      "description": "juniper TLS certificates (tls, certificate); read when you renew certs",
+      "body": "Background text copied from an old page without useful keywords. Background text copied from an old page without useful keywords. Background text copied from an old page without useful keywords. Note: juniper TLS certificates is J2-tls-784; used for tls, certificate, https."
+    },
+    {
+      "file": "juniper-container.md",
+      "name": "juniper containers",
+      "description": "juniper containers (container, docker); read when you run containers",
+      "body": "Note: juniper containers is J2-container-850; used for container, docker, compose."
+    },
+    {
+      "file": "juniper-ci.md",
+      "name": "juniper 流水线",
+      "description": "juniper 流水线（流水线、CI）；需要改流水线或构建机时读",
+      "body": "记录：juniper 的流水线对应值是 J2-ci-561，涉及流水线、CI、构建机。"
+    },
+    {
+      "file": "juniper-lint.md",
+      "name": "juniper 代码检查",
+      "description": "juniper 代码检查（检查、lint）；需要改 lint 或检查时读",
+      "body": "这是一段拷贝来的背景文字，不包含任何关键词。这是一段拷贝来的背景文字，不包含任何关键词。这是一段拷贝来的背景文字，不包含任何关键词。记录：juniper 的代码检查对应值是 J2-lint-731，涉及检查、lint、规则。"
+    },
+    {
+      "file": "juniper-format.md",
+      "name": "juniper 格式化",
+      "description": "juniper 格式化（格式化、行宽）；需要格式化或改行宽时读",
+      "body": "记录：juniper 的格式化对应值是 J2-format-390，涉及格式化、行宽、风格。"
+    },
+    {
+      "file": "juniper-docs.md",
+      "name": "juniper 记录 756",
+      "description": "项目记录；需要时读",
+      "body": "记录：juniper 的文档对应值是 J2-docs-939，涉及文档、说明、手册。"
+    },
+    {
+      "file": "juniper-i18n.md",
+      "name": "juniper 国际化文案",
+      "description": "juniper 国际化文案（文案、国际化）；需要加文案或翻译时读",
+      "body": "这是一段拷贝来的背景文字，不包含任何关键词。这是一段拷贝来的背景文字，不包含任何关键词。这是一段拷贝来的背景文字，不包含任何关键词。记录：juniper 的国际化文案对应值是 J2-i18n-966，涉及文案、国际化、翻译。"
+    },
+    {
+      "file": "juniper-billing.md",
+      "name": "juniper billing",
+      "description": "juniper billing (billing, price); read when you check billing",
+      "body": "Background text copied from an old page without useful keywords. Background text copied from an old page without useful keywords. Background text copied from an old page without useful keywords. Note: juniper billing is J2-billing-305; used for billing, price, charge."
+    },
+    {
+      "file": "juniper-invoice.md",
+      "name": "juniper invoice",
+      "description": "juniper invoice (invoice, tax); read when you issue invoices",
+      "body": "Note: juniper invoice is J2-invoice-929; used for invoice, tax, receipt."
+    },
+    {
+      "file": "juniper-order.md",
+      "name": "juniper 订单",
+      "description": "juniper 订单（订单、下单）；需要查订单或下单时读",
+      "body": "记录：juniper 的订单对应值是 J2-order-833，涉及订单、下单、状态。"
+    },
+    {
+      "file": "juniper-inventory.md",
+      "name": "juniper 记录 990",
+      "description": "项目记录；需要时读",
+      "body": "这是一段拷贝来的背景文字，不包含任何关键词。这是一段拷贝来的背景文字，不包含任何关键词。这是一段拷贝来的背景文字，不包含任何关键词。记录：juniper 的库存对应值是 J2-inventory-718，涉及库存、扣减、仓库。"
+    },
+    {
+      "file": "juniper-shipping.md",
+      "name": "juniper shipping",
+      "description": "juniper shipping (shipping, logistics); read when you track parcels",
+      "body": "Note: juniper shipping is J2-shipping-465; used for shipping, logistics, tracking."
+    },
+    {
+      "file": "juniper-report.md",
+      "name": "juniper notes 770",
+      "description": "Project notes; read when needed",
+      "body": "Note: juniper report is J2-report-619; used for report, export, stats."
+    },
+    {
+      "file": "juniper-notification.md",
+      "name": "juniper 通知",
+      "description": "juniper 通知（通知、推送）；需要发通知或推送时读",
+      "body": "记录：juniper 的通知对应值是 J2-notification-295，涉及通知、推送、提醒。"
+    },
+    {
+      "file": "juniper-search.md",
+      "name": "juniper search",
+      "description": "juniper search (search, index); read when you change search",
+      "body": "Background text copied from an old page without useful keywords. Background text copied from an old page without useful keywords. Background text copied from an old page without useful keywords. Note: juniper search is J2-search-369; used for search, index, query."
+    },
+    {
+      "file": "juniper-permission.md",
+      "name": "juniper permission",
+      "description": "juniper permission (permission, role); read when you change roles",
+      "body": "Note: juniper permission is J2-permission-207; used for permission, role, access."
+    },
+    {
+      "file": "juniper-session.md",
+      "name": "juniper 会话",
+      "description": "juniper 会话（会话、登录态）；需要改会话或登录态时读",
+      "body": "记录：juniper 的会话对应值是 J2-session-938，涉及会话、登录态、过期。"
+    },
+    {
+      "file": "juniper-token.md",
+      "name": "juniper token",
+      "description": "juniper token (token, refresh); read when you refresh tokens",
+      "body": "Note: juniper token is J2-token-572; used for token, refresh, expiry."
+    },
+    {
+      "file": "lumen-build.md",
+      "name": "lumen 构建命令",
+      "description": "lumen 构建命令（构建、编译）；需要编译或打包时读",
+      "body": "这是一段拷贝来的背景文字，不包含任何关键词。这是一段拷贝来的背景文字，不包含任何关键词。这是一段拷贝来的背景文字，不包含任何关键词。记录：lumen 的构建命令对应值是 L7-build-989，涉及构建、编译、打包。"
+    },
+    {
+      "file": "lumen-deploy.md",
+      "name": "lumen notes 1",
+      "description": "Project notes; read when needed",
+      "body": "Note: lumen deployment is L7-deploy-310; used for deploy, ship, rollout."
+    },
+    {
+      "file": "lumen-test.md",
+      "name": "lumen test command",
+      "description": "lumen test command (test, unit); read when you run tests",
+      "body": "Note: lumen test command is L7-test-856; used for test, unit, run."
+    },
+    {
+      "file": "lumen-config.md",
+      "name": "lumen config file",
+      "description": "lumen config file (config, settings); read when you change config",
+      "body": "Note: lumen config file is L7-config-735; used for config, settings, file."
+    },
+    {
+      "file": "lumen-database.md",
+      "name": "lumen 记录 173",
+      "description": "项目记录；需要时读",
+      "body": "记录：lumen 的数据库对应值是 L7-database-478，涉及数据库、连接、端口。"
+    },
+    {
+      "file": "lumen-api.md",
+      "name": "lumen API contract",
+      "description": "lumen API contract (api, endpoint); read when you call the API",
+      "body": "Note: lumen API contract is L7-api-930; used for api, endpoint, prefix."
+    },
+    {
+      "file": "lumen-auth.md",
+      "name": "lumen 登录鉴权",
+      "description": "lumen 登录鉴权（鉴权、登录）；需要改登录或鉴权时读",
+      "body": "记录：lumen 的登录鉴权对应值是 L7-auth-883，涉及鉴权、登录、认证。"
+    },
+    {
+      "file": "lumen-cache.md",
+      "name": "lumen cache",
+      "description": "lumen cache (cache, expiry); read when you clear cache",
+      "body": "Note: lumen cache is L7-cache-620; used for cache, expiry, ttl."
+    },
+    {
+      "file": "lumen-queue.md",
+      "name": "lumen message queue",
+      "description": "lumen message queue (queue, message); read when you change queues",
+      "body": "Background text copied from an old page without useful keywords. Background text copied from an old page without useful keywords. Background text copied from an old page without useful keywords. Note: lumen message queue is L7-queue-817; used for queue, message, async."
+    },
+    {
+      "file": "lumen-cron.md",
+      "name": "lumen 定时任务",
+      "description": "lumen 定时任务（定时、任务）；需要改定时或调度时读",
+      "body": "记录：lumen 的定时任务对应值是 L7-cron-679，涉及定时、任务、调度。"
+    },
+    {
+      "file": "lumen-storage.md",
+      "name": "lumen notes 80",
+      "description": "Project notes; read when needed",
+      "body": "Background text copied from an old page without useful keywords. Background text copied from an old page without useful keywords. Background text copied from an old page without useful keywords. Note: lumen object storage is L7-storage-798; used for storage, bucket, attachment."
+    },
+    {
+      "file": "lumen-upload.md",
+      "name": "lumen 上传限制",
+      "description": "lumen 上传限制（上传、大小）；需要改上传或查限制时读",
+      "body": "记录：lumen 的上传限制对应值是 L7-upload-470，涉及上传、大小、限制。"
+    },
+    {
+      "file": "lumen-error.md",
+      "name": "lumen 记录 714",
+      "description": "项目记录；需要时读",
+      "body": "记录：lumen 的错误码对应值是 L7-error-119，涉及错误、错误码、异常。"
+    },
+    {
+      "file": "lumen-logging.md",
+      "name": "lumen 日志",
+      "description": "lumen 日志（日志、输出）；需要查日志或改级别时读",
+      "body": "这是一段拷贝来的背景文字，不包含任何关键词。这是一段拷贝来的背景文字，不包含任何关键词。这是一段拷贝来的背景文字，不包含任何关键词。记录：lumen 的日志对应值是 L7-logging-622，涉及日志、输出、级别。"
+    },
+    {
+      "file": "lumen-metrics.md",
+      "name": "lumen metrics",
+      "description": "lumen metrics (metrics, monitor); read when you view metrics",
+      "body": "Note: lumen metrics is L7-metrics-220; used for metrics, monitor, alert."
+    },
+    {
+      "file": "lumen-backup.md",
+      "name": "lumen backup",
+      "description": "lumen backup (backup, restore); read when you back up data",
+      "body": "Note: lumen backup is L7-backup-518; used for backup, restore, snapshot."
+    },
+    {
+      "file": "lumen-migration.md",
+      "name": "lumen 数据迁移",
+      "description": "lumen 数据迁移（迁移、升级）；需要做迁移或改表结构时读",
+      "body": "记录：lumen 的数据迁移对应值是 L7-migration-773，涉及迁移、升级、表结构。"
+    },
+    {
+      "file": "lumen-dependency.md",
+      "name": "lumen 记录 946",
+      "description": "项目记录；需要时读",
+      "body": "记录：lumen 的依赖管理对应值是 L7-dependency-472，涉及依赖、包管理、版本。"
+    },
+    {
+      "file": "lumen-release.md",
+      "name": "lumen 发版",
+      "description": "lumen 发版（发版、版本号）；需要发版或打标签时读",
+      "body": "记录：lumen 的发版对应值是 L7-release-931，涉及发版、版本号、标签。"
+    },
+    {
+      "file": "lumen-security.md",
+      "name": "lumen notes 604",
+      "description": "Project notes; read when needed",
+      "body": "Note: lumen security is L7-security-753; used for security, secret, encryption."
+    },
+    {
+      "file": "lumen-network.md",
+      "name": "lumen notes 834",
+      "description": "Project notes; read when needed",
+      "body": "Note: lumen network proxy is L7-network-373; used for network, proxy, port."
+    },
+    {
+      "file": "lumen-dns.md",
+      "name": "lumen 域名解析",
+      "description": "lumen 域名解析（域名、DNS）；需要改域名或解析时读",
+      "body": "记录：lumen 的域名解析对应值是 L7-dns-685，涉及域名、DNS、解析。"
+    },
+    {
+      "file": "lumen-tls.md",
+      "name": "lumen TLS 证书",
+      "description": "lumen TLS 证书（证书、TLS）；需要更新证书或 HTTPS时读",
+      "body": "记录：lumen 的TLS 证书对应值是 L7-tls-695，涉及证书、TLS、HTTPS。"
+    },
+    {
+      "file": "lumen-container.md",
+      "name": "lumen containers",
+      "description": "lumen containers (container, docker); read when you run containers",
+      "body": "Note: lumen containers is L7-container-564; used for container, docker, compose."
+    },
+    {
+      "file": "lumen-ci.md",
+      "name": "lumen CI pipeline",
+      "description": "lumen CI pipeline (ci, pipeline); read when you change CI",
+      "body": "Note: lumen CI pipeline is L7-ci-484; used for ci, pipeline, runner."
+    },
+    {
+      "file": "lumen-lint.md",
+      "name": "lumen lint",
+      "description": "lumen lint (lint, check); read when you change lint",
+      "body": "Note: lumen lint is L7-lint-714; used for lint, check, rule."
+    },
+    {
+      "file": "lumen-format.md",
+      "name": "lumen formatter",
+      "description": "lumen formatter (format, formatter); read when you format code",
+      "body": "Note: lumen formatter is L7-format-590; used for format, formatter, width."
+    },
+    {
+      "file": "lumen-docs.md",
+      "name": "lumen docs",
+      "description": "lumen docs (docs, documentation); read when you read docs",
+      "body": "Note: lumen docs is L7-docs-305; used for docs, documentation, guide."
+    },
+    {
+      "file": "lumen-i18n.md",
+      "name": "lumen notes 424",
+      "description": "Project notes; read when needed",
+      "body": "Note: lumen i18n is L7-i18n-123; used for i18n, translation, locale."
+    },
+    {
+      "file": "lumen-billing.md",
+      "name": "lumen 计费",
+      "description": "lumen 计费（计费、账单）；需要查计费或账单时读",
+      "body": "记录：lumen 的计费对应值是 L7-billing-235，涉及计费、账单、价格。"
+    },
+    {
+      "file": "lumen-invoice.md",
+      "name": "lumen invoice",
+      "description": "lumen invoice (invoice, tax); read when you issue invoices",
+      "body": "Note: lumen invoice is L7-invoice-308; used for invoice, tax, receipt."
+    },
+    {
+      "file": "lumen-order.md",
+      "name": "lumen order",
+      "description": "lumen order (order, checkout); read when you check orders",
+      "body": "Note: lumen order is L7-order-575; used for order, checkout, status."
+    },
+    {
+      "file": "lumen-inventory.md",
+      "name": "lumen inventory",
+      "description": "lumen inventory (inventory, stock); read when you change stock",
+      "body": "Note: lumen inventory is L7-inventory-747; used for inventory, stock, warehouse."
+    },
+    {
+      "file": "lumen-shipping.md",
+      "name": "lumen 物流",
+      "description": "lumen 物流（物流、快递）；需要查物流或快递时读",
+      "body": "这是一段拷贝来的背景文字，不包含任何关键词。这是一段拷贝来的背景文字，不包含任何关键词。这是一段拷贝来的背景文字，不包含任何关键词。记录：lumen 的物流对应值是 L7-shipping-937，涉及物流、快递、轨迹。"
+    },
+    {
+      "file": "lumen-report.md",
+      "name": "lumen 记录 664",
+      "description": "项目记录；需要时读",
+      "body": "这是一段拷贝来的背景文字，不包含任何关键词。这是一段拷贝来的背景文字，不包含任何关键词。这是一段拷贝来的背景文字，不包含任何关键词。记录：lumen 的报表对应值是 L7-report-580，涉及报表、导出、统计。"
+    },
+    {
+      "file": "lumen-notification.md",
+      "name": "lumen notification",
+      "description": "lumen notification (notification, push); read when you send notices",
+      "body": "Note: lumen notification is L7-notification-300; used for notification, push, notice."
+    },
+    {
+      "file": "lumen-search.md",
+      "name": "lumen 搜索",
+      "description": "lumen 搜索（搜索、索引）；需要改搜索或索引时读",
+      "body": "记录：lumen 的搜索对应值是 L7-search-527，涉及搜索、索引、查询。"
+    },
+    {
+      "file": "lumen-permission.md",
+      "name": "lumen 记录 141",
+      "description": "项目记录；需要时读",
+      "body": "记录：lumen 的权限对应值是 L7-permission-327，涉及权限、角色、访问。"
+    },
+    {
+      "file": "lumen-session.md",
+      "name": "lumen session",
+      "description": "lumen session (session, cookie); read when you change sessions",
+      "body": "Note: lumen session is L7-session-259; used for session, cookie, state."
+    },
+    {
+      "file": "lumen-token.md",
+      "name": "lumen 令牌",
+      "description": "lumen 令牌（令牌、过期）；需要刷新令牌或过期时读",
+      "body": "记录：lumen 的令牌对应值是 L7-token-907，涉及令牌、过期、刷新。"
+    }
+  ],
+  "prompts": [
+    {
+      "id": "p0001",
+      "prompt": "harbor 的构建命令是什么",
+      "expect": [
+        "harbor-build.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0002",
+      "prompt": "How do I build or compile for harbor?",
+      "expect": [
+        "harbor-build.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0003",
+      "prompt": "哪条记忆记录了 H1-build-126？",
+      "expect": [
+        "harbor-build.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0004",
+      "prompt": "What is the harbor deployment process?",
+      "expect": [
+        "harbor-deploy.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0005",
+      "prompt": "harbor 怎么部署或上线？",
+      "expect": [
+        "harbor-deploy.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0006",
+      "prompt": "Which memory records the value H1-deploy-241?",
+      "expect": [
+        "harbor-deploy.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0007",
+      "prompt": "What is the harbor test command?",
+      "expect": [
+        "harbor-test.md"
+      ],
+      "tags": [
+        "long-body",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0008",
+      "prompt": "harbor 怎么跑测试或单测？",
+      "expect": [
+        "harbor-test.md"
+      ],
+      "tags": [
+        "long-body",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0009",
+      "prompt": "Which memory records the value H1-test-954?",
+      "expect": [
+        "harbor-test.md"
+      ],
+      "tags": [
+        "long-body",
+        "body"
+      ]
+    },
+    {
+      "id": "p0010",
+      "prompt": "What is the harbor config file location?",
+      "expect": [
+        "harbor-config.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0011",
+      "prompt": "harbor 怎么改配置或找配置？",
+      "expect": [
+        "harbor-config.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0012",
+      "prompt": "Which memory records the value H1-config-698?",
+      "expect": [
+        "harbor-config.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0013",
+      "prompt": "harbor 的数据库端口是多少",
+      "expect": [
+        "harbor-database.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0014",
+      "prompt": "How do I connect to DB for harbor?",
+      "expect": [
+        "harbor-database.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0015",
+      "prompt": "哪条记忆记录了 H1-database-767？",
+      "expect": [
+        "harbor-database.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0016",
+      "prompt": "harbor 的接口前缀是什么",
+      "expect": [
+        "harbor-api.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0017",
+      "prompt": "How do I call the API for harbor?",
+      "expect": [
+        "harbor-api.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0018",
+      "prompt": "哪条记忆记录了 H1-api-345？",
+      "expect": [
+        "harbor-api.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "body"
+      ]
+    },
+    {
+      "id": "p0019",
+      "prompt": "What is the harbor authentication method?",
+      "expect": [
+        "harbor-auth.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0020",
+      "prompt": "harbor 怎么改登录或鉴权？",
+      "expect": [
+        "harbor-auth.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0021",
+      "prompt": "Which memory records the value H1-auth-485?",
+      "expect": [
+        "harbor-auth.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0022",
+      "prompt": "harbor 的缓存过期时间",
+      "expect": [
+        "harbor-cache.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0023",
+      "prompt": "How do I clear cache for harbor?",
+      "expect": [
+        "harbor-cache.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0024",
+      "prompt": "哪条记忆记录了 H1-cache-134？",
+      "expect": [
+        "harbor-cache.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0025",
+      "prompt": "harbor 的队列名字是什么",
+      "expect": [
+        "harbor-queue.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0026",
+      "prompt": "How do I change queues for harbor?",
+      "expect": [
+        "harbor-queue.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0027",
+      "prompt": "哪条记忆记录了 H1-queue-160？",
+      "expect": [
+        "harbor-queue.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0028",
+      "prompt": "harbor 的定时任务几点跑",
+      "expect": [
+        "harbor-cron.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0029",
+      "prompt": "How do I change schedules for harbor?",
+      "expect": [
+        "harbor-cron.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0030",
+      "prompt": "哪条记忆记录了 H1-cron-389？",
+      "expect": [
+        "harbor-cron.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0031",
+      "prompt": "What is the harbor storage bucket?",
+      "expect": [
+        "harbor-storage.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0032",
+      "prompt": "harbor 怎么处理附件或存储？",
+      "expect": [
+        "harbor-storage.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0033",
+      "prompt": "Which memory records the value H1-storage-263?",
+      "expect": [
+        "harbor-storage.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0034",
+      "prompt": "What is the harbor upload size limit?",
+      "expect": [
+        "harbor-upload.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0035",
+      "prompt": "harbor 怎么改上传或查限制？",
+      "expect": [
+        "harbor-upload.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0036",
+      "prompt": "Which memory records the value H1-upload-135?",
+      "expect": [
+        "harbor-upload.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0037",
+      "prompt": "harbor 的错误码有哪些",
+      "expect": [
+        "harbor-error.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0038",
+      "prompt": "How do I debug errors for harbor?",
+      "expect": [
+        "harbor-error.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0039",
+      "prompt": "哪条记忆记录了 H1-error-647？",
+      "expect": [
+        "harbor-error.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "body"
+      ]
+    },
+    {
+      "id": "p0040",
+      "prompt": "What is the harbor log level?",
+      "expect": [
+        "harbor-logging.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0041",
+      "prompt": "harbor 怎么查日志或改级别？",
+      "expect": [
+        "harbor-logging.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0042",
+      "prompt": "Which memory records the value H1-logging-958?",
+      "expect": [
+        "harbor-logging.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0043",
+      "prompt": "harbor 的监控指标在哪",
+      "expect": [
+        "harbor-metrics.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0044",
+      "prompt": "How do I view metrics for harbor?",
+      "expect": [
+        "harbor-metrics.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0045",
+      "prompt": "哪条记忆记录了 H1-metrics-176？",
+      "expect": [
+        "harbor-metrics.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0046",
+      "prompt": "harbor 的备份怎么恢复",
+      "expect": [
+        "harbor-backup.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0047",
+      "prompt": "How do I back up data for harbor?",
+      "expect": [
+        "harbor-backup.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0048",
+      "prompt": "哪条记忆记录了 H1-backup-988？",
+      "expect": [
+        "harbor-backup.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0049",
+      "prompt": "harbor 的数据迁移怎么做",
+      "expect": [
+        "harbor-migration.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0050",
+      "prompt": "How do I run migrations for harbor?",
+      "expect": [
+        "harbor-migration.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0051",
+      "prompt": "哪条记忆记录了 H1-migration-930？",
+      "expect": [
+        "harbor-migration.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0052",
+      "prompt": "harbor 的包管理器用哪个",
+      "expect": [
+        "harbor-dependency.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0053",
+      "prompt": "How do I manage deps for harbor?",
+      "expect": [
+        "harbor-dependency.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0054",
+      "prompt": "哪条记忆记录了 H1-dependency-932？",
+      "expect": [
+        "harbor-dependency.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0055",
+      "prompt": "What is the harbor release command?",
+      "expect": [
+        "harbor-release.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0056",
+      "prompt": "harbor 怎么发版或打标签？",
+      "expect": [
+        "harbor-release.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0057",
+      "prompt": "Which memory records the value H1-release-195?",
+      "expect": [
+        "harbor-release.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0058",
+      "prompt": "What is the harbor secret management?",
+      "expect": [
+        "harbor-security.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0059",
+      "prompt": "harbor 怎么管密钥或加密？",
+      "expect": [
+        "harbor-security.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0060",
+      "prompt": "Which memory records the value H1-security-286?",
+      "expect": [
+        "harbor-security.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "body"
+      ]
+    },
+    {
+      "id": "p0061",
+      "prompt": "What is the harbor network proxy?",
+      "expect": [
+        "harbor-network.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0062",
+      "prompt": "harbor 怎么配网络或代理？",
+      "expect": [
+        "harbor-network.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0063",
+      "prompt": "Which memory records the value H1-network-767?",
+      "expect": [
+        "harbor-network.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "body"
+      ]
+    },
+    {
+      "id": "p0064",
+      "prompt": "harbor 的域名解析在哪",
+      "expect": [
+        "harbor-dns.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0065",
+      "prompt": "How do I change DNS for harbor?",
+      "expect": [
+        "harbor-dns.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0066",
+      "prompt": "哪条记忆记录了 H1-dns-655？",
+      "expect": [
+        "harbor-dns.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0067",
+      "prompt": "What is the harbor certificate renewal?",
+      "expect": [
+        "harbor-tls.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0068",
+      "prompt": "harbor 怎么更新证书或 HTTPS？",
+      "expect": [
+        "harbor-tls.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0069",
+      "prompt": "Which memory records the value H1-tls-346?",
+      "expect": [
+        "harbor-tls.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0070",
+      "prompt": "harbor 的本地怎么起容器",
+      "expect": [
+        "harbor-container.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0071",
+      "prompt": "How do I run containers for harbor?",
+      "expect": [
+        "harbor-container.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0072",
+      "prompt": "哪条记忆记录了 H1-container-604？",
+      "expect": [
+        "harbor-container.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "body"
+      ]
+    },
+    {
+      "id": "p0073",
+      "prompt": "What is the harbor CI runner label?",
+      "expect": [
+        "harbor-ci.md"
+      ],
+      "tags": [
+        "long-body",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0074",
+      "prompt": "harbor 怎么改流水线或构建机？",
+      "expect": [
+        "harbor-ci.md"
+      ],
+      "tags": [
+        "long-body",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0075",
+      "prompt": "Which memory records the value H1-ci-568?",
+      "expect": [
+        "harbor-ci.md"
+      ],
+      "tags": [
+        "long-body",
+        "body"
+      ]
+    },
+    {
+      "id": "p0076",
+      "prompt": "harbor 的lint 规则是什么",
+      "expect": [
+        "harbor-lint.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0077",
+      "prompt": "How do I change lint for harbor?",
+      "expect": [
+        "harbor-lint.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0078",
+      "prompt": "哪条记忆记录了 H1-lint-879？",
+      "expect": [
+        "harbor-lint.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0079",
+      "prompt": "What is the harbor formatter width?",
+      "expect": [
+        "harbor-format.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0080",
+      "prompt": "harbor 怎么格式化或改行宽？",
+      "expect": [
+        "harbor-format.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0081",
+      "prompt": "Which memory records the value H1-format-739?",
+      "expect": [
+        "harbor-format.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0082",
+      "prompt": "harbor 的文档在哪",
+      "expect": [
+        "harbor-docs.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0083",
+      "prompt": "How do I read docs for harbor?",
+      "expect": [
+        "harbor-docs.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0084",
+      "prompt": "哪条记忆记录了 H1-docs-589？",
+      "expect": [
+        "harbor-docs.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0085",
+      "prompt": "harbor 的文案怎么加",
+      "expect": [
+        "harbor-i18n.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0086",
+      "prompt": "How do I add copy for harbor?",
+      "expect": [
+        "harbor-i18n.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0087",
+      "prompt": "哪条记忆记录了 H1-i18n-836？",
+      "expect": [
+        "harbor-i18n.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0088",
+      "prompt": "What is the harbor billing rules?",
+      "expect": [
+        "harbor-billing.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0089",
+      "prompt": "harbor 怎么查计费或账单？",
+      "expect": [
+        "harbor-billing.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0090",
+      "prompt": "Which memory records the value H1-billing-491?",
+      "expect": [
+        "harbor-billing.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0091",
+      "prompt": "What is the harbor invoice flow?",
+      "expect": [
+        "harbor-invoice.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0092",
+      "prompt": "harbor 怎么开发票或查税号？",
+      "expect": [
+        "harbor-invoice.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0093",
+      "prompt": "Which memory records the value H1-invoice-312?",
+      "expect": [
+        "harbor-invoice.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0094",
+      "prompt": "What is the harbor order status?",
+      "expect": [
+        "harbor-order.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0095",
+      "prompt": "harbor 怎么查订单或下单？",
+      "expect": [
+        "harbor-order.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0096",
+      "prompt": "Which memory records the value H1-order-481?",
+      "expect": [
+        "harbor-order.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0097",
+      "prompt": "What is the harbor inventory deduction?",
+      "expect": [
+        "harbor-inventory.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0098",
+      "prompt": "harbor 怎么改库存或扣减？",
+      "expect": [
+        "harbor-inventory.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0099",
+      "prompt": "Which memory records the value H1-inventory-372?",
+      "expect": [
+        "harbor-inventory.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0100",
+      "prompt": "harbor 的物流轨迹在哪",
+      "expect": [
+        "harbor-shipping.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0101",
+      "prompt": "How do I track parcels for harbor?",
+      "expect": [
+        "harbor-shipping.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0102",
+      "prompt": "哪条记忆记录了 H1-shipping-633？",
+      "expect": [
+        "harbor-shipping.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0103",
+      "prompt": "What is the harbor report export?",
+      "expect": [
+        "harbor-report.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0104",
+      "prompt": "harbor 怎么改报表或导出？",
+      "expect": [
+        "harbor-report.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0105",
+      "prompt": "Which memory records the value H1-report-176?",
+      "expect": [
+        "harbor-report.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0106",
+      "prompt": "harbor 的通知怎么发",
+      "expect": [
+        "harbor-notification.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0107",
+      "prompt": "How do I send notices for harbor?",
+      "expect": [
+        "harbor-notification.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0108",
+      "prompt": "哪条记忆记录了 H1-notification-647？",
+      "expect": [
+        "harbor-notification.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0109",
+      "prompt": "harbor 的搜索索引在哪",
+      "expect": [
+        "harbor-search.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0110",
+      "prompt": "How do I change search for harbor?",
+      "expect": [
+        "harbor-search.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0111",
+      "prompt": "哪条记忆记录了 H1-search-880？",
+      "expect": [
+        "harbor-search.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "body"
+      ]
+    },
+    {
+      "id": "p0112",
+      "prompt": "What is the harbor permission control?",
+      "expect": [
+        "harbor-permission.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0113",
+      "prompt": "harbor 怎么改权限或角色？",
+      "expect": [
+        "harbor-permission.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0114",
+      "prompt": "Which memory records the value H1-permission-739?",
+      "expect": [
+        "harbor-permission.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0115",
+      "prompt": "harbor 的会话怎么保持",
+      "expect": [
+        "harbor-session.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0116",
+      "prompt": "How do I change sessions for harbor?",
+      "expect": [
+        "harbor-session.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0117",
+      "prompt": "哪条记忆记录了 H1-session-926？",
+      "expect": [
+        "harbor-session.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0118",
+      "prompt": "harbor 的令牌怎么刷新",
+      "expect": [
+        "harbor-token.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0119",
+      "prompt": "How do I refresh tokens for harbor?",
+      "expect": [
+        "harbor-token.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0120",
+      "prompt": "哪条记忆记录了 H1-token-713？",
+      "expect": [
+        "harbor-token.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0121",
+      "prompt": "What is the indigo build command?",
+      "expect": [
+        "indigo-build.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0122",
+      "prompt": "indigo 怎么编译或打包？",
+      "expect": [
+        "indigo-build.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0123",
+      "prompt": "Which memory records the value I4-build-362?",
+      "expect": [
+        "indigo-build.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0124",
+      "prompt": "What is the indigo deployment process?",
+      "expect": [
+        "indigo-deploy.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0125",
+      "prompt": "indigo 怎么部署或上线？",
+      "expect": [
+        "indigo-deploy.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0126",
+      "prompt": "Which memory records the value I4-deploy-154?",
+      "expect": [
+        "indigo-deploy.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0127",
+      "prompt": "indigo 的测试怎么跑",
+      "expect": [
+        "indigo-test.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0128",
+      "prompt": "How do I run tests for indigo?",
+      "expect": [
+        "indigo-test.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0129",
+      "prompt": "哪条记忆记录了 I4-test-238？",
+      "expect": [
+        "indigo-test.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "body"
+      ]
+    },
+    {
+      "id": "p0130",
+      "prompt": "What is the indigo config file location?",
+      "expect": [
+        "indigo-config.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0131",
+      "prompt": "indigo 怎么改配置或找配置？",
+      "expect": [
+        "indigo-config.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0132",
+      "prompt": "Which memory records the value I4-config-974?",
+      "expect": [
+        "indigo-config.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0133",
+      "prompt": "What is the indigo database port?",
+      "expect": [
+        "indigo-database.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0134",
+      "prompt": "indigo 怎么连接数据库或查端口？",
+      "expect": [
+        "indigo-database.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0135",
+      "prompt": "Which memory records the value I4-database-451?",
+      "expect": [
+        "indigo-database.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0136",
+      "prompt": "What is the indigo API prefix?",
+      "expect": [
+        "indigo-api.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "long-body",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0137",
+      "prompt": "indigo 怎么改接口或调接口？",
+      "expect": [
+        "indigo-api.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "long-body",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0138",
+      "prompt": "Which memory records the value I4-api-669?",
+      "expect": [
+        "indigo-api.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "long-body",
+        "body"
+      ]
+    },
+    {
+      "id": "p0139",
+      "prompt": "indigo 的登录用什么鉴权",
+      "expect": [
+        "indigo-auth.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0140",
+      "prompt": "How do I change auth for indigo?",
+      "expect": [
+        "indigo-auth.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0141",
+      "prompt": "哪条记忆记录了 I4-auth-384？",
+      "expect": [
+        "indigo-auth.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0142",
+      "prompt": "indigo 的缓存过期时间",
+      "expect": [
+        "indigo-cache.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0143",
+      "prompt": "How do I clear cache for indigo?",
+      "expect": [
+        "indigo-cache.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0144",
+      "prompt": "哪条记忆记录了 I4-cache-386？",
+      "expect": [
+        "indigo-cache.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0145",
+      "prompt": "indigo 的队列名字是什么",
+      "expect": [
+        "indigo-queue.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0146",
+      "prompt": "How do I change queues for indigo?",
+      "expect": [
+        "indigo-queue.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0147",
+      "prompt": "哪条记忆记录了 I4-queue-114？",
+      "expect": [
+        "indigo-queue.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0148",
+      "prompt": "indigo 的定时任务几点跑",
+      "expect": [
+        "indigo-cron.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0149",
+      "prompt": "How do I change schedules for indigo?",
+      "expect": [
+        "indigo-cron.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0150",
+      "prompt": "哪条记忆记录了 I4-cron-275？",
+      "expect": [
+        "indigo-cron.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0151",
+      "prompt": "What is the indigo storage bucket?",
+      "expect": [
+        "indigo-storage.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0152",
+      "prompt": "indigo 怎么处理附件或存储？",
+      "expect": [
+        "indigo-storage.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0153",
+      "prompt": "Which memory records the value I4-storage-662?",
+      "expect": [
+        "indigo-storage.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0154",
+      "prompt": "What is the indigo upload size limit?",
+      "expect": [
+        "indigo-upload.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0155",
+      "prompt": "indigo 怎么改上传或查限制？",
+      "expect": [
+        "indigo-upload.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0156",
+      "prompt": "Which memory records the value I4-upload-233?",
+      "expect": [
+        "indigo-upload.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0157",
+      "prompt": "What is the indigo error codes?",
+      "expect": [
+        "indigo-error.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0158",
+      "prompt": "indigo 怎么排查错误或异常？",
+      "expect": [
+        "indigo-error.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0159",
+      "prompt": "Which memory records the value I4-error-292?",
+      "expect": [
+        "indigo-error.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0160",
+      "prompt": "indigo 的日志级别是什么",
+      "expect": [
+        "indigo-logging.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0161",
+      "prompt": "How do I check logs for indigo?",
+      "expect": [
+        "indigo-logging.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0162",
+      "prompt": "哪条记忆记录了 I4-logging-146？",
+      "expect": [
+        "indigo-logging.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "body"
+      ]
+    },
+    {
+      "id": "p0163",
+      "prompt": "What is the indigo metrics location?",
+      "expect": [
+        "indigo-metrics.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0164",
+      "prompt": "indigo 怎么看监控或配告警？",
+      "expect": [
+        "indigo-metrics.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0165",
+      "prompt": "Which memory records the value I4-metrics-164?",
+      "expect": [
+        "indigo-metrics.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0166",
+      "prompt": "What is the indigo backup restore?",
+      "expect": [
+        "indigo-backup.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0167",
+      "prompt": "indigo 怎么备份或恢复数据？",
+      "expect": [
+        "indigo-backup.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0168",
+      "prompt": "Which memory records the value I4-backup-866?",
+      "expect": [
+        "indigo-backup.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "body"
+      ]
+    },
+    {
+      "id": "p0169",
+      "prompt": "What is the indigo migration steps?",
+      "expect": [
+        "indigo-migration.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0170",
+      "prompt": "indigo 怎么做迁移或改表结构？",
+      "expect": [
+        "indigo-migration.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0171",
+      "prompt": "Which memory records the value I4-migration-395?",
+      "expect": [
+        "indigo-migration.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0172",
+      "prompt": "What is the indigo package manager?",
+      "expect": [
+        "indigo-dependency.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0173",
+      "prompt": "indigo 怎么装依赖或改版本？",
+      "expect": [
+        "indigo-dependency.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0174",
+      "prompt": "Which memory records the value I4-dependency-196?",
+      "expect": [
+        "indigo-dependency.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0175",
+      "prompt": "What is the indigo release command?",
+      "expect": [
+        "indigo-release.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0176",
+      "prompt": "indigo 怎么发版或打标签？",
+      "expect": [
+        "indigo-release.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0177",
+      "prompt": "Which memory records the value I4-release-294?",
+      "expect": [
+        "indigo-release.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0178",
+      "prompt": "indigo 的密钥怎么管理",
+      "expect": [
+        "indigo-security.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0179",
+      "prompt": "How do I manage secrets for indigo?",
+      "expect": [
+        "indigo-security.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0180",
+      "prompt": "哪条记忆记录了 I4-security-856？",
+      "expect": [
+        "indigo-security.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0181",
+      "prompt": "What is the indigo network proxy?",
+      "expect": [
+        "indigo-network.md"
+      ],
+      "tags": [
+        "long-body",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0182",
+      "prompt": "indigo 怎么配网络或代理？",
+      "expect": [
+        "indigo-network.md"
+      ],
+      "tags": [
+        "long-body",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0183",
+      "prompt": "Which memory records the value I4-network-297?",
+      "expect": [
+        "indigo-network.md"
+      ],
+      "tags": [
+        "long-body",
+        "body"
+      ]
+    },
+    {
+      "id": "p0184",
+      "prompt": "indigo 的域名解析在哪",
+      "expect": [
+        "indigo-dns.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0185",
+      "prompt": "How do I change DNS for indigo?",
+      "expect": [
+        "indigo-dns.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0186",
+      "prompt": "哪条记忆记录了 I4-dns-152？",
+      "expect": [
+        "indigo-dns.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "body"
+      ]
+    },
+    {
+      "id": "p0187",
+      "prompt": "What is the indigo certificate renewal?",
+      "expect": [
+        "indigo-tls.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0188",
+      "prompt": "indigo 怎么更新证书或 HTTPS？",
+      "expect": [
+        "indigo-tls.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0189",
+      "prompt": "Which memory records the value I4-tls-923?",
+      "expect": [
+        "indigo-tls.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "body"
+      ]
+    },
+    {
+      "id": "p0190",
+      "prompt": "indigo 的本地怎么起容器",
+      "expect": [
+        "indigo-container.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0191",
+      "prompt": "How do I run containers for indigo?",
+      "expect": [
+        "indigo-container.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0192",
+      "prompt": "哪条记忆记录了 I4-container-532？",
+      "expect": [
+        "indigo-container.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0193",
+      "prompt": "indigo 的CI runner 标签是什么",
+      "expect": [
+        "indigo-ci.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0194",
+      "prompt": "How do I change CI for indigo?",
+      "expect": [
+        "indigo-ci.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0195",
+      "prompt": "哪条记忆记录了 I4-ci-374？",
+      "expect": [
+        "indigo-ci.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0196",
+      "prompt": "What is the indigo lint rules?",
+      "expect": [
+        "indigo-lint.md"
+      ],
+      "tags": [
+        "long-body",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0197",
+      "prompt": "indigo 怎么改 lint 或检查？",
+      "expect": [
+        "indigo-lint.md"
+      ],
+      "tags": [
+        "long-body",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0198",
+      "prompt": "Which memory records the value I4-lint-292?",
+      "expect": [
+        "indigo-lint.md"
+      ],
+      "tags": [
+        "long-body",
+        "body"
+      ]
+    },
+    {
+      "id": "p0199",
+      "prompt": "What is the indigo formatter width?",
+      "expect": [
+        "indigo-format.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0200",
+      "prompt": "indigo 怎么格式化或改行宽？",
+      "expect": [
+        "indigo-format.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0201",
+      "prompt": "Which memory records the value I4-format-539?",
+      "expect": [
+        "indigo-format.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0202",
+      "prompt": "indigo 的文档在哪",
+      "expect": [
+        "indigo-docs.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0203",
+      "prompt": "How do I read docs for indigo?",
+      "expect": [
+        "indigo-docs.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0204",
+      "prompt": "哪条记忆记录了 I4-docs-175？",
+      "expect": [
+        "indigo-docs.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "body"
+      ]
+    },
+    {
+      "id": "p0205",
+      "prompt": "What is the indigo i18n setup?",
+      "expect": [
+        "indigo-i18n.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0206",
+      "prompt": "indigo 怎么加文案或翻译？",
+      "expect": [
+        "indigo-i18n.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0207",
+      "prompt": "Which memory records the value I4-i18n-514?",
+      "expect": [
+        "indigo-i18n.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0208",
+      "prompt": "What is the indigo billing rules?",
+      "expect": [
+        "indigo-billing.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "long-body",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0209",
+      "prompt": "indigo 怎么查计费或账单？",
+      "expect": [
+        "indigo-billing.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "long-body",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0210",
+      "prompt": "Which memory records the value I4-billing-565?",
+      "expect": [
+        "indigo-billing.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "long-body",
+        "body"
+      ]
+    },
+    {
+      "id": "p0211",
+      "prompt": "What is the indigo invoice flow?",
+      "expect": [
+        "indigo-invoice.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0212",
+      "prompt": "indigo 怎么开发票或查税号？",
+      "expect": [
+        "indigo-invoice.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0213",
+      "prompt": "Which memory records the value I4-invoice-954?",
+      "expect": [
+        "indigo-invoice.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0214",
+      "prompt": "indigo 的订单状态怎么查",
+      "expect": [
+        "indigo-order.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0215",
+      "prompt": "How do I check orders for indigo?",
+      "expect": [
+        "indigo-order.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0216",
+      "prompt": "哪条记忆记录了 I4-order-840？",
+      "expect": [
+        "indigo-order.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0217",
+      "prompt": "What is the indigo inventory deduction?",
+      "expect": [
+        "indigo-inventory.md"
+      ],
+      "tags": [
+        "long-body",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0218",
+      "prompt": "indigo 怎么改库存或扣减？",
+      "expect": [
+        "indigo-inventory.md"
+      ],
+      "tags": [
+        "long-body",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0219",
+      "prompt": "Which memory records the value I4-inventory-140?",
+      "expect": [
+        "indigo-inventory.md"
+      ],
+      "tags": [
+        "long-body",
+        "body"
+      ]
+    },
+    {
+      "id": "p0220",
+      "prompt": "What is the indigo shipping tracking?",
+      "expect": [
+        "indigo-shipping.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0221",
+      "prompt": "indigo 怎么查物流或快递？",
+      "expect": [
+        "indigo-shipping.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0222",
+      "prompt": "Which memory records the value I4-shipping-678?",
+      "expect": [
+        "indigo-shipping.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0223",
+      "prompt": "What is the indigo report export?",
+      "expect": [
+        "indigo-report.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0224",
+      "prompt": "indigo 怎么改报表或导出？",
+      "expect": [
+        "indigo-report.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0225",
+      "prompt": "Which memory records the value I4-report-472?",
+      "expect": [
+        "indigo-report.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0226",
+      "prompt": "What is the indigo notification flow?",
+      "expect": [
+        "indigo-notification.md"
+      ],
+      "tags": [
+        "long-body",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0227",
+      "prompt": "indigo 怎么发通知或推送？",
+      "expect": [
+        "indigo-notification.md"
+      ],
+      "tags": [
+        "long-body",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0228",
+      "prompt": "Which memory records the value I4-notification-904?",
+      "expect": [
+        "indigo-notification.md"
+      ],
+      "tags": [
+        "long-body",
+        "body"
+      ]
+    },
+    {
+      "id": "p0229",
+      "prompt": "indigo 的搜索索引在哪",
+      "expect": [
+        "indigo-search.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0230",
+      "prompt": "How do I change search for indigo?",
+      "expect": [
+        "indigo-search.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0231",
+      "prompt": "哪条记忆记录了 I4-search-516？",
+      "expect": [
+        "indigo-search.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "body"
+      ]
+    },
+    {
+      "id": "p0232",
+      "prompt": "What is the indigo permission control?",
+      "expect": [
+        "indigo-permission.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "long-body",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0233",
+      "prompt": "indigo 怎么改权限或角色？",
+      "expect": [
+        "indigo-permission.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "long-body",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0234",
+      "prompt": "Which memory records the value I4-permission-806?",
+      "expect": [
+        "indigo-permission.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "long-body",
+        "body"
+      ]
+    },
+    {
+      "id": "p0235",
+      "prompt": "indigo 的会话怎么保持",
+      "expect": [
+        "indigo-session.md"
+      ],
+      "tags": [
+        "long-body",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0236",
+      "prompt": "How do I change sessions for indigo?",
+      "expect": [
+        "indigo-session.md"
+      ],
+      "tags": [
+        "long-body",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0237",
+      "prompt": "哪条记忆记录了 I4-session-322？",
+      "expect": [
+        "indigo-session.md"
+      ],
+      "tags": [
+        "long-body",
+        "body"
+      ]
+    },
+    {
+      "id": "p0238",
+      "prompt": "What is the indigo token refresh?",
+      "expect": [
+        "indigo-token.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0239",
+      "prompt": "indigo 怎么刷新令牌或过期？",
+      "expect": [
+        "indigo-token.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0240",
+      "prompt": "Which memory records the value I4-token-381?",
+      "expect": [
+        "indigo-token.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0241",
+      "prompt": "juniper 的构建命令是什么",
+      "expect": [
+        "juniper-build.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0242",
+      "prompt": "How do I build or compile for juniper?",
+      "expect": [
+        "juniper-build.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0243",
+      "prompt": "哪条记忆记录了 J2-build-137？",
+      "expect": [
+        "juniper-build.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0244",
+      "prompt": "juniper 的部署流程是什么",
+      "expect": [
+        "juniper-deploy.md"
+      ],
+      "tags": [
+        "long-body",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0245",
+      "prompt": "How do I deploy or ship for juniper?",
+      "expect": [
+        "juniper-deploy.md"
+      ],
+      "tags": [
+        "long-body",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0246",
+      "prompt": "哪条记忆记录了 J2-deploy-708？",
+      "expect": [
+        "juniper-deploy.md"
+      ],
+      "tags": [
+        "long-body",
+        "body"
+      ]
+    },
+    {
+      "id": "p0247",
+      "prompt": "What is the juniper test command?",
+      "expect": [
+        "juniper-test.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0248",
+      "prompt": "juniper 怎么跑测试或单测？",
+      "expect": [
+        "juniper-test.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0249",
+      "prompt": "Which memory records the value J2-test-489?",
+      "expect": [
+        "juniper-test.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0250",
+      "prompt": "juniper 的配置文件在哪",
+      "expect": [
+        "juniper-config.md"
+      ],
+      "tags": [
+        "long-body",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0251",
+      "prompt": "How do I change config for juniper?",
+      "expect": [
+        "juniper-config.md"
+      ],
+      "tags": [
+        "long-body",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0252",
+      "prompt": "哪条记忆记录了 J2-config-994？",
+      "expect": [
+        "juniper-config.md"
+      ],
+      "tags": [
+        "long-body",
+        "body"
+      ]
+    },
+    {
+      "id": "p0253",
+      "prompt": "juniper 的数据库端口是多少",
+      "expect": [
+        "juniper-database.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0254",
+      "prompt": "How do I connect to DB for juniper?",
+      "expect": [
+        "juniper-database.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0255",
+      "prompt": "哪条记忆记录了 J2-database-449？",
+      "expect": [
+        "juniper-database.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0256",
+      "prompt": "What is the juniper API prefix?",
+      "expect": [
+        "juniper-api.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0257",
+      "prompt": "juniper 怎么改接口或调接口？",
+      "expect": [
+        "juniper-api.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0258",
+      "prompt": "Which memory records the value J2-api-978?",
+      "expect": [
+        "juniper-api.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0259",
+      "prompt": "What is the juniper authentication method?",
+      "expect": [
+        "juniper-auth.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0260",
+      "prompt": "juniper 怎么改登录或鉴权？",
+      "expect": [
+        "juniper-auth.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0261",
+      "prompt": "Which memory records the value J2-auth-735?",
+      "expect": [
+        "juniper-auth.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0262",
+      "prompt": "juniper 的缓存过期时间",
+      "expect": [
+        "juniper-cache.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0263",
+      "prompt": "How do I clear cache for juniper?",
+      "expect": [
+        "juniper-cache.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0264",
+      "prompt": "哪条记忆记录了 J2-cache-586？",
+      "expect": [
+        "juniper-cache.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0265",
+      "prompt": "juniper 的队列名字是什么",
+      "expect": [
+        "juniper-queue.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0266",
+      "prompt": "How do I change queues for juniper?",
+      "expect": [
+        "juniper-queue.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0267",
+      "prompt": "哪条记忆记录了 J2-queue-357？",
+      "expect": [
+        "juniper-queue.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0268",
+      "prompt": "What is the juniper cron schedule?",
+      "expect": [
+        "juniper-cron.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0269",
+      "prompt": "juniper 怎么改定时或调度？",
+      "expect": [
+        "juniper-cron.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0270",
+      "prompt": "Which memory records the value J2-cron-320?",
+      "expect": [
+        "juniper-cron.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0271",
+      "prompt": "What is the juniper storage bucket?",
+      "expect": [
+        "juniper-storage.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0272",
+      "prompt": "juniper 怎么处理附件或存储？",
+      "expect": [
+        "juniper-storage.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0273",
+      "prompt": "Which memory records the value J2-storage-525?",
+      "expect": [
+        "juniper-storage.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0274",
+      "prompt": "What is the juniper upload size limit?",
+      "expect": [
+        "juniper-upload.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0275",
+      "prompt": "juniper 怎么改上传或查限制？",
+      "expect": [
+        "juniper-upload.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0276",
+      "prompt": "Which memory records the value J2-upload-680?",
+      "expect": [
+        "juniper-upload.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "body"
+      ]
+    },
+    {
+      "id": "p0277",
+      "prompt": "What is the juniper error codes?",
+      "expect": [
+        "juniper-error.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0278",
+      "prompt": "juniper 怎么排查错误或异常？",
+      "expect": [
+        "juniper-error.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0279",
+      "prompt": "Which memory records the value J2-error-679?",
+      "expect": [
+        "juniper-error.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0280",
+      "prompt": "What is the juniper log level?",
+      "expect": [
+        "juniper-logging.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0281",
+      "prompt": "juniper 怎么查日志或改级别？",
+      "expect": [
+        "juniper-logging.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0282",
+      "prompt": "Which memory records the value J2-logging-513?",
+      "expect": [
+        "juniper-logging.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "body"
+      ]
+    },
+    {
+      "id": "p0283",
+      "prompt": "juniper 的监控指标在哪",
+      "expect": [
+        "juniper-metrics.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "long-body",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0284",
+      "prompt": "How do I view metrics for juniper?",
+      "expect": [
+        "juniper-metrics.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "long-body",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0285",
+      "prompt": "哪条记忆记录了 J2-metrics-140？",
+      "expect": [
+        "juniper-metrics.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "long-body",
+        "body"
+      ]
+    },
+    {
+      "id": "p0286",
+      "prompt": "What is the juniper backup restore?",
+      "expect": [
+        "juniper-backup.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0287",
+      "prompt": "juniper 怎么备份或恢复数据？",
+      "expect": [
+        "juniper-backup.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0288",
+      "prompt": "Which memory records the value J2-backup-216?",
+      "expect": [
+        "juniper-backup.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0289",
+      "prompt": "What is the juniper migration steps?",
+      "expect": [
+        "juniper-migration.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0290",
+      "prompt": "juniper 怎么做迁移或改表结构？",
+      "expect": [
+        "juniper-migration.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0291",
+      "prompt": "Which memory records the value J2-migration-965?",
+      "expect": [
+        "juniper-migration.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0292",
+      "prompt": "juniper 的包管理器用哪个",
+      "expect": [
+        "juniper-dependency.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0293",
+      "prompt": "How do I manage deps for juniper?",
+      "expect": [
+        "juniper-dependency.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0294",
+      "prompt": "哪条记忆记录了 J2-dependency-841？",
+      "expect": [
+        "juniper-dependency.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "body"
+      ]
+    },
+    {
+      "id": "p0295",
+      "prompt": "What is the juniper release command?",
+      "expect": [
+        "juniper-release.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "long-body",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0296",
+      "prompt": "juniper 怎么发版或打标签？",
+      "expect": [
+        "juniper-release.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "long-body",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0297",
+      "prompt": "Which memory records the value J2-release-607?",
+      "expect": [
+        "juniper-release.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "long-body",
+        "body"
+      ]
+    },
+    {
+      "id": "p0298",
+      "prompt": "What is the juniper secret management?",
+      "expect": [
+        "juniper-security.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "long-body",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0299",
+      "prompt": "juniper 怎么管密钥或加密？",
+      "expect": [
+        "juniper-security.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "long-body",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0300",
+      "prompt": "Which memory records the value J2-security-936?",
+      "expect": [
+        "juniper-security.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "long-body",
+        "body"
+      ]
+    },
+    {
+      "id": "p0301",
+      "prompt": "juniper 的网络代理怎么配",
+      "expect": [
+        "juniper-network.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0302",
+      "prompt": "How do I configure proxy for juniper?",
+      "expect": [
+        "juniper-network.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0303",
+      "prompt": "哪条记忆记录了 J2-network-908？",
+      "expect": [
+        "juniper-network.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0304",
+      "prompt": "juniper 的域名解析在哪",
+      "expect": [
+        "juniper-dns.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0305",
+      "prompt": "How do I change DNS for juniper?",
+      "expect": [
+        "juniper-dns.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0306",
+      "prompt": "哪条记忆记录了 J2-dns-975？",
+      "expect": [
+        "juniper-dns.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0307",
+      "prompt": "What is the juniper certificate renewal?",
+      "expect": [
+        "juniper-tls.md"
+      ],
+      "tags": [
+        "long-body",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0308",
+      "prompt": "juniper 怎么更新证书或 HTTPS？",
+      "expect": [
+        "juniper-tls.md"
+      ],
+      "tags": [
+        "long-body",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0309",
+      "prompt": "Which memory records the value J2-tls-784?",
+      "expect": [
+        "juniper-tls.md"
+      ],
+      "tags": [
+        "long-body",
+        "body"
+      ]
+    },
+    {
+      "id": "p0310",
+      "prompt": "What is the juniper local containers?",
+      "expect": [
+        "juniper-container.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0311",
+      "prompt": "juniper 怎么起容器或编排？",
+      "expect": [
+        "juniper-container.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0312",
+      "prompt": "Which memory records the value J2-container-850?",
+      "expect": [
+        "juniper-container.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0313",
+      "prompt": "juniper 的CI runner 标签是什么",
+      "expect": [
+        "juniper-ci.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0314",
+      "prompt": "How do I change CI for juniper?",
+      "expect": [
+        "juniper-ci.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0315",
+      "prompt": "哪条记忆记录了 J2-ci-561？",
+      "expect": [
+        "juniper-ci.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0316",
+      "prompt": "juniper 的lint 规则是什么",
+      "expect": [
+        "juniper-lint.md"
+      ],
+      "tags": [
+        "long-body",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0317",
+      "prompt": "How do I change lint for juniper?",
+      "expect": [
+        "juniper-lint.md"
+      ],
+      "tags": [
+        "long-body",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0318",
+      "prompt": "哪条记忆记录了 J2-lint-731？",
+      "expect": [
+        "juniper-lint.md"
+      ],
+      "tags": [
+        "long-body",
+        "body"
+      ]
+    },
+    {
+      "id": "p0319",
+      "prompt": "juniper 的格式化行宽是多少",
+      "expect": [
+        "juniper-format.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0320",
+      "prompt": "How do I format code for juniper?",
+      "expect": [
+        "juniper-format.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0321",
+      "prompt": "哪条记忆记录了 J2-format-390？",
+      "expect": [
+        "juniper-format.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0322",
+      "prompt": "juniper 的文档在哪",
+      "expect": [
+        "juniper-docs.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0323",
+      "prompt": "How do I read docs for juniper?",
+      "expect": [
+        "juniper-docs.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0324",
+      "prompt": "哪条记忆记录了 J2-docs-939？",
+      "expect": [
+        "juniper-docs.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "body"
+      ]
+    },
+    {
+      "id": "p0325",
+      "prompt": "juniper 的文案怎么加",
+      "expect": [
+        "juniper-i18n.md"
+      ],
+      "tags": [
+        "long-body",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0326",
+      "prompt": "How do I add copy for juniper?",
+      "expect": [
+        "juniper-i18n.md"
+      ],
+      "tags": [
+        "long-body",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0327",
+      "prompt": "哪条记忆记录了 J2-i18n-966？",
+      "expect": [
+        "juniper-i18n.md"
+      ],
+      "tags": [
+        "long-body",
+        "body"
+      ]
+    },
+    {
+      "id": "p0328",
+      "prompt": "What is the juniper billing rules?",
+      "expect": [
+        "juniper-billing.md"
+      ],
+      "tags": [
+        "long-body",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0329",
+      "prompt": "juniper 怎么查计费或账单？",
+      "expect": [
+        "juniper-billing.md"
+      ],
+      "tags": [
+        "long-body",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0330",
+      "prompt": "Which memory records the value J2-billing-305?",
+      "expect": [
+        "juniper-billing.md"
+      ],
+      "tags": [
+        "long-body",
+        "body"
+      ]
+    },
+    {
+      "id": "p0331",
+      "prompt": "What is the juniper invoice flow?",
+      "expect": [
+        "juniper-invoice.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0332",
+      "prompt": "juniper 怎么开发票或查税号？",
+      "expect": [
+        "juniper-invoice.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0333",
+      "prompt": "Which memory records the value J2-invoice-929?",
+      "expect": [
+        "juniper-invoice.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0334",
+      "prompt": "juniper 的订单状态怎么查",
+      "expect": [
+        "juniper-order.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0335",
+      "prompt": "How do I check orders for juniper?",
+      "expect": [
+        "juniper-order.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0336",
+      "prompt": "哪条记忆记录了 J2-order-833？",
+      "expect": [
+        "juniper-order.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0337",
+      "prompt": "juniper 的库存怎么扣减",
+      "expect": [
+        "juniper-inventory.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "long-body",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0338",
+      "prompt": "How do I change stock for juniper?",
+      "expect": [
+        "juniper-inventory.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "long-body",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0339",
+      "prompt": "哪条记忆记录了 J2-inventory-718？",
+      "expect": [
+        "juniper-inventory.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "long-body",
+        "body"
+      ]
+    },
+    {
+      "id": "p0340",
+      "prompt": "What is the juniper shipping tracking?",
+      "expect": [
+        "juniper-shipping.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0341",
+      "prompt": "juniper 怎么查物流或快递？",
+      "expect": [
+        "juniper-shipping.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0342",
+      "prompt": "Which memory records the value J2-shipping-465?",
+      "expect": [
+        "juniper-shipping.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0343",
+      "prompt": "What is the juniper report export?",
+      "expect": [
+        "juniper-report.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0344",
+      "prompt": "juniper 怎么改报表或导出？",
+      "expect": [
+        "juniper-report.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0345",
+      "prompt": "Which memory records the value J2-report-619?",
+      "expect": [
+        "juniper-report.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "body"
+      ]
+    },
+    {
+      "id": "p0346",
+      "prompt": "juniper 的通知怎么发",
+      "expect": [
+        "juniper-notification.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0347",
+      "prompt": "How do I send notices for juniper?",
+      "expect": [
+        "juniper-notification.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0348",
+      "prompt": "哪条记忆记录了 J2-notification-295？",
+      "expect": [
+        "juniper-notification.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0349",
+      "prompt": "What is the juniper search index?",
+      "expect": [
+        "juniper-search.md"
+      ],
+      "tags": [
+        "long-body",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0350",
+      "prompt": "juniper 怎么改搜索或索引？",
+      "expect": [
+        "juniper-search.md"
+      ],
+      "tags": [
+        "long-body",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0351",
+      "prompt": "Which memory records the value J2-search-369?",
+      "expect": [
+        "juniper-search.md"
+      ],
+      "tags": [
+        "long-body",
+        "body"
+      ]
+    },
+    {
+      "id": "p0352",
+      "prompt": "What is the juniper permission control?",
+      "expect": [
+        "juniper-permission.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0353",
+      "prompt": "juniper 怎么改权限或角色？",
+      "expect": [
+        "juniper-permission.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0354",
+      "prompt": "Which memory records the value J2-permission-207?",
+      "expect": [
+        "juniper-permission.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0355",
+      "prompt": "juniper 的会话怎么保持",
+      "expect": [
+        "juniper-session.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0356",
+      "prompt": "How do I change sessions for juniper?",
+      "expect": [
+        "juniper-session.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0357",
+      "prompt": "哪条记忆记录了 J2-session-938？",
+      "expect": [
+        "juniper-session.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0358",
+      "prompt": "What is the juniper token refresh?",
+      "expect": [
+        "juniper-token.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0359",
+      "prompt": "juniper 怎么刷新令牌或过期？",
+      "expect": [
+        "juniper-token.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0360",
+      "prompt": "Which memory records the value J2-token-572?",
+      "expect": [
+        "juniper-token.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0361",
+      "prompt": "lumen 的构建命令是什么",
+      "expect": [
+        "lumen-build.md"
+      ],
+      "tags": [
+        "long-body",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0362",
+      "prompt": "How do I build or compile for lumen?",
+      "expect": [
+        "lumen-build.md"
+      ],
+      "tags": [
+        "long-body",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0363",
+      "prompt": "哪条记忆记录了 L7-build-989？",
+      "expect": [
+        "lumen-build.md"
+      ],
+      "tags": [
+        "long-body",
+        "body"
+      ]
+    },
+    {
+      "id": "p0364",
+      "prompt": "What is the lumen deployment process?",
+      "expect": [
+        "lumen-deploy.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0365",
+      "prompt": "lumen 怎么部署或上线？",
+      "expect": [
+        "lumen-deploy.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0366",
+      "prompt": "Which memory records the value L7-deploy-310?",
+      "expect": [
+        "lumen-deploy.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "body"
+      ]
+    },
+    {
+      "id": "p0367",
+      "prompt": "What is the lumen test command?",
+      "expect": [
+        "lumen-test.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0368",
+      "prompt": "lumen 怎么跑测试或单测？",
+      "expect": [
+        "lumen-test.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0369",
+      "prompt": "Which memory records the value L7-test-856?",
+      "expect": [
+        "lumen-test.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0370",
+      "prompt": "What is the lumen config file location?",
+      "expect": [
+        "lumen-config.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0371",
+      "prompt": "lumen 怎么改配置或找配置？",
+      "expect": [
+        "lumen-config.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0372",
+      "prompt": "Which memory records the value L7-config-735?",
+      "expect": [
+        "lumen-config.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0373",
+      "prompt": "lumen 的数据库端口是多少",
+      "expect": [
+        "lumen-database.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0374",
+      "prompt": "How do I connect to DB for lumen?",
+      "expect": [
+        "lumen-database.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0375",
+      "prompt": "哪条记忆记录了 L7-database-478？",
+      "expect": [
+        "lumen-database.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "body"
+      ]
+    },
+    {
+      "id": "p0376",
+      "prompt": "What is the lumen API prefix?",
+      "expect": [
+        "lumen-api.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0377",
+      "prompt": "lumen 怎么改接口或调接口？",
+      "expect": [
+        "lumen-api.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0378",
+      "prompt": "Which memory records the value L7-api-930?",
+      "expect": [
+        "lumen-api.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0379",
+      "prompt": "lumen 的登录用什么鉴权",
+      "expect": [
+        "lumen-auth.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0380",
+      "prompt": "How do I change auth for lumen?",
+      "expect": [
+        "lumen-auth.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0381",
+      "prompt": "哪条记忆记录了 L7-auth-883？",
+      "expect": [
+        "lumen-auth.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0382",
+      "prompt": "What is the lumen cache TTL?",
+      "expect": [
+        "lumen-cache.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0383",
+      "prompt": "lumen 怎么清缓存或改过期？",
+      "expect": [
+        "lumen-cache.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0384",
+      "prompt": "Which memory records the value L7-cache-620?",
+      "expect": [
+        "lumen-cache.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0385",
+      "prompt": "What is the lumen queue name?",
+      "expect": [
+        "lumen-queue.md"
+      ],
+      "tags": [
+        "long-body",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0386",
+      "prompt": "lumen 怎么查队列或改异步？",
+      "expect": [
+        "lumen-queue.md"
+      ],
+      "tags": [
+        "long-body",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0387",
+      "prompt": "Which memory records the value L7-queue-817?",
+      "expect": [
+        "lumen-queue.md"
+      ],
+      "tags": [
+        "long-body",
+        "body"
+      ]
+    },
+    {
+      "id": "p0388",
+      "prompt": "lumen 的定时任务几点跑",
+      "expect": [
+        "lumen-cron.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0389",
+      "prompt": "How do I change schedules for lumen?",
+      "expect": [
+        "lumen-cron.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0390",
+      "prompt": "哪条记忆记录了 L7-cron-679？",
+      "expect": [
+        "lumen-cron.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0391",
+      "prompt": "What is the lumen storage bucket?",
+      "expect": [
+        "lumen-storage.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "long-body",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0392",
+      "prompt": "lumen 怎么处理附件或存储？",
+      "expect": [
+        "lumen-storage.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "long-body",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0393",
+      "prompt": "Which memory records the value L7-storage-798?",
+      "expect": [
+        "lumen-storage.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "long-body",
+        "body"
+      ]
+    },
+    {
+      "id": "p0394",
+      "prompt": "lumen 的上传大小上限",
+      "expect": [
+        "lumen-upload.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0395",
+      "prompt": "How do I change uploads for lumen?",
+      "expect": [
+        "lumen-upload.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0396",
+      "prompt": "哪条记忆记录了 L7-upload-470？",
+      "expect": [
+        "lumen-upload.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0397",
+      "prompt": "lumen 的错误码有哪些",
+      "expect": [
+        "lumen-error.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0398",
+      "prompt": "How do I debug errors for lumen?",
+      "expect": [
+        "lumen-error.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0399",
+      "prompt": "哪条记忆记录了 L7-error-119？",
+      "expect": [
+        "lumen-error.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "body"
+      ]
+    },
+    {
+      "id": "p0400",
+      "prompt": "lumen 的日志级别是什么",
+      "expect": [
+        "lumen-logging.md"
+      ],
+      "tags": [
+        "long-body",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0401",
+      "prompt": "How do I check logs for lumen?",
+      "expect": [
+        "lumen-logging.md"
+      ],
+      "tags": [
+        "long-body",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0402",
+      "prompt": "哪条记忆记录了 L7-logging-622？",
+      "expect": [
+        "lumen-logging.md"
+      ],
+      "tags": [
+        "long-body",
+        "body"
+      ]
+    },
+    {
+      "id": "p0403",
+      "prompt": "What is the lumen metrics location?",
+      "expect": [
+        "lumen-metrics.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0404",
+      "prompt": "lumen 怎么看监控或配告警？",
+      "expect": [
+        "lumen-metrics.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0405",
+      "prompt": "Which memory records the value L7-metrics-220?",
+      "expect": [
+        "lumen-metrics.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0406",
+      "prompt": "What is the lumen backup restore?",
+      "expect": [
+        "lumen-backup.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0407",
+      "prompt": "lumen 怎么备份或恢复数据？",
+      "expect": [
+        "lumen-backup.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0408",
+      "prompt": "Which memory records the value L7-backup-518?",
+      "expect": [
+        "lumen-backup.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0409",
+      "prompt": "lumen 的数据迁移怎么做",
+      "expect": [
+        "lumen-migration.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0410",
+      "prompt": "How do I run migrations for lumen?",
+      "expect": [
+        "lumen-migration.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0411",
+      "prompt": "哪条记忆记录了 L7-migration-773？",
+      "expect": [
+        "lumen-migration.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0412",
+      "prompt": "lumen 的包管理器用哪个",
+      "expect": [
+        "lumen-dependency.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0413",
+      "prompt": "How do I manage deps for lumen?",
+      "expect": [
+        "lumen-dependency.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0414",
+      "prompt": "哪条记忆记录了 L7-dependency-472？",
+      "expect": [
+        "lumen-dependency.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "body"
+      ]
+    },
+    {
+      "id": "p0415",
+      "prompt": "lumen 的发版命令是什么",
+      "expect": [
+        "lumen-release.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0416",
+      "prompt": "How do I release versions for lumen?",
+      "expect": [
+        "lumen-release.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0417",
+      "prompt": "哪条记忆记录了 L7-release-931？",
+      "expect": [
+        "lumen-release.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0418",
+      "prompt": "What is the lumen secret management?",
+      "expect": [
+        "lumen-security.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0419",
+      "prompt": "lumen 怎么管密钥或加密？",
+      "expect": [
+        "lumen-security.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0420",
+      "prompt": "Which memory records the value L7-security-753?",
+      "expect": [
+        "lumen-security.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "body"
+      ]
+    },
+    {
+      "id": "p0421",
+      "prompt": "What is the lumen network proxy?",
+      "expect": [
+        "lumen-network.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0422",
+      "prompt": "lumen 怎么配网络或代理？",
+      "expect": [
+        "lumen-network.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0423",
+      "prompt": "Which memory records the value L7-network-373?",
+      "expect": [
+        "lumen-network.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "body"
+      ]
+    },
+    {
+      "id": "p0424",
+      "prompt": "lumen 的域名解析在哪",
+      "expect": [
+        "lumen-dns.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0425",
+      "prompt": "How do I change DNS for lumen?",
+      "expect": [
+        "lumen-dns.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0426",
+      "prompt": "哪条记忆记录了 L7-dns-685？",
+      "expect": [
+        "lumen-dns.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0427",
+      "prompt": "lumen 的证书怎么更新",
+      "expect": [
+        "lumen-tls.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0428",
+      "prompt": "How do I renew certs for lumen?",
+      "expect": [
+        "lumen-tls.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0429",
+      "prompt": "哪条记忆记录了 L7-tls-695？",
+      "expect": [
+        "lumen-tls.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0430",
+      "prompt": "What is the lumen local containers?",
+      "expect": [
+        "lumen-container.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0431",
+      "prompt": "lumen 怎么起容器或编排？",
+      "expect": [
+        "lumen-container.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0432",
+      "prompt": "Which memory records the value L7-container-564?",
+      "expect": [
+        "lumen-container.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0433",
+      "prompt": "What is the lumen CI runner label?",
+      "expect": [
+        "lumen-ci.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0434",
+      "prompt": "lumen 怎么改流水线或构建机？",
+      "expect": [
+        "lumen-ci.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0435",
+      "prompt": "Which memory records the value L7-ci-484?",
+      "expect": [
+        "lumen-ci.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0436",
+      "prompt": "What is the lumen lint rules?",
+      "expect": [
+        "lumen-lint.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0437",
+      "prompt": "lumen 怎么改 lint 或检查？",
+      "expect": [
+        "lumen-lint.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0438",
+      "prompt": "Which memory records the value L7-lint-714?",
+      "expect": [
+        "lumen-lint.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0439",
+      "prompt": "What is the lumen formatter width?",
+      "expect": [
+        "lumen-format.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0440",
+      "prompt": "lumen 怎么格式化或改行宽？",
+      "expect": [
+        "lumen-format.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0441",
+      "prompt": "Which memory records the value L7-format-590?",
+      "expect": [
+        "lumen-format.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0442",
+      "prompt": "What is the lumen docs location?",
+      "expect": [
+        "lumen-docs.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0443",
+      "prompt": "lumen 怎么查文档或写手册？",
+      "expect": [
+        "lumen-docs.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0444",
+      "prompt": "Which memory records the value L7-docs-305?",
+      "expect": [
+        "lumen-docs.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0445",
+      "prompt": "What is the lumen i18n setup?",
+      "expect": [
+        "lumen-i18n.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0446",
+      "prompt": "lumen 怎么加文案或翻译？",
+      "expect": [
+        "lumen-i18n.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0447",
+      "prompt": "Which memory records the value L7-i18n-123?",
+      "expect": [
+        "lumen-i18n.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "body"
+      ]
+    },
+    {
+      "id": "p0448",
+      "prompt": "lumen 的计费规则是什么",
+      "expect": [
+        "lumen-billing.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0449",
+      "prompt": "How do I check billing for lumen?",
+      "expect": [
+        "lumen-billing.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0450",
+      "prompt": "哪条记忆记录了 L7-billing-235？",
+      "expect": [
+        "lumen-billing.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0451",
+      "prompt": "What is the lumen invoice flow?",
+      "expect": [
+        "lumen-invoice.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0452",
+      "prompt": "lumen 怎么开发票或查税号？",
+      "expect": [
+        "lumen-invoice.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0453",
+      "prompt": "Which memory records the value L7-invoice-308?",
+      "expect": [
+        "lumen-invoice.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0454",
+      "prompt": "What is the lumen order status?",
+      "expect": [
+        "lumen-order.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0455",
+      "prompt": "lumen 怎么查订单或下单？",
+      "expect": [
+        "lumen-order.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0456",
+      "prompt": "Which memory records the value L7-order-575?",
+      "expect": [
+        "lumen-order.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0457",
+      "prompt": "What is the lumen inventory deduction?",
+      "expect": [
+        "lumen-inventory.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0458",
+      "prompt": "lumen 怎么改库存或扣减？",
+      "expect": [
+        "lumen-inventory.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0459",
+      "prompt": "Which memory records the value L7-inventory-747?",
+      "expect": [
+        "lumen-inventory.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0460",
+      "prompt": "lumen 的物流轨迹在哪",
+      "expect": [
+        "lumen-shipping.md"
+      ],
+      "tags": [
+        "long-body",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0461",
+      "prompt": "How do I track parcels for lumen?",
+      "expect": [
+        "lumen-shipping.md"
+      ],
+      "tags": [
+        "long-body",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0462",
+      "prompt": "哪条记忆记录了 L7-shipping-937？",
+      "expect": [
+        "lumen-shipping.md"
+      ],
+      "tags": [
+        "long-body",
+        "body"
+      ]
+    },
+    {
+      "id": "p0463",
+      "prompt": "lumen 的报表怎么导出",
+      "expect": [
+        "lumen-report.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "long-body",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0464",
+      "prompt": "How do I export reports for lumen?",
+      "expect": [
+        "lumen-report.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "long-body",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0465",
+      "prompt": "哪条记忆记录了 L7-report-580？",
+      "expect": [
+        "lumen-report.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "long-body",
+        "body"
+      ]
+    },
+    {
+      "id": "p0466",
+      "prompt": "What is the lumen notification flow?",
+      "expect": [
+        "lumen-notification.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0467",
+      "prompt": "lumen 怎么发通知或推送？",
+      "expect": [
+        "lumen-notification.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0468",
+      "prompt": "Which memory records the value L7-notification-300?",
+      "expect": [
+        "lumen-notification.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0469",
+      "prompt": "lumen 的搜索索引在哪",
+      "expect": [
+        "lumen-search.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0470",
+      "prompt": "How do I change search for lumen?",
+      "expect": [
+        "lumen-search.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0471",
+      "prompt": "哪条记忆记录了 L7-search-527？",
+      "expect": [
+        "lumen-search.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0472",
+      "prompt": "lumen 的权限怎么控制",
+      "expect": [
+        "lumen-permission.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "topic"
+      ]
+    },
+    {
+      "id": "p0473",
+      "prompt": "How do I change roles for lumen?",
+      "expect": [
+        "lumen-permission.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0474",
+      "prompt": "哪条记忆记录了 L7-permission-327？",
+      "expect": [
+        "lumen-permission.md"
+      ],
+      "tags": [
+        "weak-desc",
+        "body"
+      ]
+    },
+    {
+      "id": "p0475",
+      "prompt": "What is the lumen session persistence?",
+      "expect": [
+        "lumen-session.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0476",
+      "prompt": "lumen 怎么改会话或登录态？",
+      "expect": [
+        "lumen-session.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0477",
+      "prompt": "Which memory records the value L7-session-259?",
+      "expect": [
+        "lumen-session.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0478",
+      "prompt": "lumen 的令牌怎么刷新",
+      "expect": [
+        "lumen-token.md"
+      ],
+      "tags": [
+        "topic"
+      ]
+    },
+    {
+      "id": "p0479",
+      "prompt": "How do I refresh tokens for lumen?",
+      "expect": [
+        "lumen-token.md"
+      ],
+      "tags": [
+        "paraphrase",
+        "crosslang"
+      ]
+    },
+    {
+      "id": "p0480",
+      "prompt": "哪条记忆记录了 L7-token-907？",
+      "expect": [
+        "lumen-token.md"
+      ],
+      "tags": [
+        "body"
+      ]
+    },
+    {
+      "id": "p0481",
+      "prompt": "比较 harbor 和 indigo 的构建命令",
+      "expect": [
+        "harbor-build.md",
+        "indigo-build.md"
+      ],
+      "tags": [
+        "multi"
+      ]
+    },
+    {
+      "id": "p0482",
+      "prompt": "Compare the deployment for indigo and juniper",
+      "expect": [
+        "indigo-deploy.md",
+        "juniper-deploy.md"
+      ],
+      "tags": [
+        "multi"
+      ]
+    },
+    {
+      "id": "p0483",
+      "prompt": "比较 juniper 和 lumen 的测试命令",
+      "expect": [
+        "juniper-test.md",
+        "lumen-test.md"
+      ],
+      "tags": [
+        "multi"
+      ]
+    },
+    {
+      "id": "p0484",
+      "prompt": "Compare the config file for lumen and harbor",
+      "expect": [
+        "lumen-config.md",
+        "harbor-config.md"
+      ],
+      "tags": [
+        "multi"
+      ]
+    },
+    {
+      "id": "p0485",
+      "prompt": "比较 harbor 和 indigo 的数据库",
+      "expect": [
+        "harbor-database.md",
+        "indigo-database.md"
+      ],
+      "tags": [
+        "multi"
+      ]
+    },
+    {
+      "id": "p0486",
+      "prompt": "Compare the API contract for indigo and juniper",
+      "expect": [
+        "indigo-api.md",
+        "juniper-api.md"
+      ],
+      "tags": [
+        "multi"
+      ]
+    },
+    {
+      "id": "p0487",
+      "prompt": "比较 juniper 和 lumen 的登录鉴权",
+      "expect": [
+        "juniper-auth.md",
+        "lumen-auth.md"
+      ],
+      "tags": [
+        "multi"
+      ]
+    },
+    {
+      "id": "p0488",
+      "prompt": "Compare the cache for lumen and harbor",
+      "expect": [
+        "lumen-cache.md",
+        "harbor-cache.md"
+      ],
+      "tags": [
+        "multi"
+      ]
+    },
+    {
+      "id": "p0489",
+      "prompt": "比较 harbor 和 indigo 的消息队列",
+      "expect": [
+        "harbor-queue.md",
+        "indigo-queue.md"
+      ],
+      "tags": [
+        "multi"
+      ]
+    },
+    {
+      "id": "p0490",
+      "prompt": "Compare the cron job for indigo and juniper",
+      "expect": [
+        "indigo-cron.md",
+        "juniper-cron.md"
+      ],
+      "tags": [
+        "multi"
+      ]
+    },
+    {
+      "id": "p0491",
+      "prompt": "今天天气怎么样？",
+      "expect": [],
+      "tags": [
+        "no-match"
+      ]
+    },
+    {
+      "id": "p0492",
+      "prompt": "What's the weather like today?",
+      "expect": [],
+      "tags": [
+        "no-match"
+      ]
+    },
+    {
+      "id": "p0493",
+      "prompt": "红烧肉怎么做？",
+      "expect": [],
+      "tags": [
+        "no-match"
+      ]
+    },
+    {
+      "id": "p0494",
+      "prompt": "How do I cook braised pork?",
+      "expect": [],
+      "tags": [
+        "no-match"
+      ]
+    },
+    {
+      "id": "p0495",
+      "prompt": "世界杯冠军是谁？",
+      "expect": [],
+      "tags": [
+        "no-match"
+      ]
+    },
+    {
+      "id": "p0496",
+      "prompt": "Who won the World Cup?",
+      "expect": [],
+      "tags": [
+        "no-match"
+      ]
+    },
+    {
+      "id": "p0497",
+      "prompt": "推荐一部好看的电影",
+      "expect": [],
+      "tags": [
+        "no-match"
+      ]
+    },
+    {
+      "id": "p0498",
+      "prompt": "Recommend a good movie",
+      "expect": [],
+      "tags": [
+        "no-match"
+      ]
+    },
+    {
+      "id": "p0499",
+      "prompt": "明天适合去爬山吗？",
+      "expect": [],
+      "tags": [
+        "no-match"
+      ]
+    },
+    {
+      "id": "p0500",
+      "prompt": "Is tomorrow good for hiking?",
+      "expect": [],
+      "tags": [
+        "no-match"
+      ]
+    },
+    {
+      "id": "p0501",
+      "prompt": "感冒了应该多喝水吗？",
+      "expect": [],
+      "tags": [
+        "no-match"
+      ]
+    },
+    {
+      "id": "p0502",
+      "prompt": "Should I drink more water with a cold?",
+      "expect": [],
+      "tags": [
+        "no-match"
+      ]
+    },
+    {
+      "id": "p0503",
+      "prompt": "怎么养绿萝？",
+      "expect": [],
+      "tags": [
+        "no-match"
+      ]
+    },
+    {
+      "id": "p0504",
+      "prompt": "How do I care for a pothos plant?",
+      "expect": [],
+      "tags": [
+        "no-match"
+      ]
+    },
+    {
+      "id": "p0505",
+      "prompt": "猫为什么喜欢纸箱？",
+      "expect": [],
+      "tags": [
+        "no-match"
+      ]
+    },
+    {
+      "id": "p0506",
+      "prompt": "Why do cats like cardboard boxes?",
+      "expect": [],
+      "tags": [
+        "no-match"
+      ]
+    },
+    {
+      "id": "p0507",
+      "prompt": "贝多芬最有名的交响曲是哪部？",
+      "expect": [],
+      "tags": [
+        "no-match"
+      ]
+    },
+    {
+      "id": "p0508",
+      "prompt": "Which Beethoven symphony is most famous?",
+      "expect": [],
+      "tags": [
+        "no-match"
+      ]
+    },
+    {
+      "id": "p0509",
+      "prompt": "一加一等于几？",
+      "expect": [],
+      "tags": [
+        "no-match"
+      ]
+    },
+    {
+      "id": "p0510",
+      "prompt": "What is one plus one?",
+      "expect": [],
+      "tags": [
+        "no-match"
+      ]
+    },
+    {
+      "id": "p0511",
+      "prompt": "长城有多长？",
+      "expect": [],
+      "tags": [
+        "no-match"
+      ]
+    },
+    {
+      "id": "p0512",
+      "prompt": "How long is the Great Wall?",
+      "expect": [],
+      "tags": [
+        "no-match"
+      ]
+    },
+    {
+      "id": "p0513",
+      "prompt": "如何提高睡眠质量？",
+      "expect": [],
+      "tags": [
+        "no-match"
+      ]
+    },
+    {
+      "id": "p0514",
+      "prompt": "How can I sleep better?",
+      "expect": [],
+      "tags": [
+        "no-match"
+      ]
+    },
+    {
+      "id": "p0515",
+      "prompt": "咖啡和茶哪个更提神？",
+      "expect": [],
+      "tags": [
+        "no-match"
+      ]
+    },
+    {
+      "id": "p0516",
+      "prompt": "Which is more stimulating, coffee or tea?",
+      "expect": [],
+      "tags": [
+        "no-match"
+      ]
+    },
+    {
+      "id": "p0517",
+      "prompt": "周末去哪里玩比较好？",
+      "expect": [],
+      "tags": [
+        "no-match"
+      ]
+    },
+    {
+      "id": "p0518",
+      "prompt": "Where should I go this weekend?",
+      "expect": [],
+      "tags": [
+        "no-match"
+      ]
+    },
+    {
+      "id": "p0519",
+      "prompt": "怎么做番茄炒蛋？",
+      "expect": [],
+      "tags": [
+        "no-match"
+      ]
+    },
+    {
+      "id": "p0520",
+      "prompt": "How do I make scrambled eggs with tomatoes?",
+      "expect": [],
+      "tags": [
+        "no-match"
+      ]
+    }
+  ]
+}

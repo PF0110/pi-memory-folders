@@ -1,6 +1,6 @@
 {
   "name": "pi-memory-folders",
-  "version": "0.8.3",
+  "version": "0.9.0",
   "description": "Pi memory with 0 tools, 0 subprocesses: plain pi-memory folders, a compact menu (full index for small sets, lazy index for large sets), bodies read on demand.",
   "type": "module",
   "license": "MIT",
@@ -34,6 +34,9 @@
     "format": "biome format --write .",
     "test": "vitest run",
     "eval:pi": "node eval/pi-eval.mjs",
+    "eval:retrieval:build": "vite-node eval/retrieval/build.ts",
+    "eval:retrieval": "vite-node eval/retrieval/run.ts",
+    "eval:retrieval:sealed": "vite-node eval/retrieval/run.ts --sealed",
     "bench": "vitest bench",
     "check": "tsc --noEmit && biome check . && vitest run"
   },

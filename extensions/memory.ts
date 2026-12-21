@@ -12,15 +12,12 @@
  */
 
 import {
-  closeSync,
   existsSync,
   type FSWatcher,
   promises as fsp,
   mkdirSync,
-  openSync,
   readdirSync,
   readFileSync,
-  readSync,
   renameSync,
   statSync,
   watch,
@@ -53,12 +50,16 @@ const INDEX_MAX_BYTES = 12 * 1024;
 const VALIDATION_INTERVAL_MS = 5 * 60_000;
 
 const INSTRUCTIONS =
-  "Memory: read when the description matters; write pi-memory/<name>.md (name/description).";
+  "Memory: read when relevant; write pi-memory/<name>.md (name/description: topic+when).";
 
 const NO_FILES = "Memory: none yet; write pi-memory/<name>.md (name/description).";
 
 const FOCUS_MAX = 6;
-const FOCUS_MIN_SCORE = 2;
+const FOCUS_MIN_SCORE = 0.1;
+const FOCUS_RELATIVE_THRESHOLD = 0.95;
+// Body terms are derived from the prefix the scanner already read; never more I/O.
+const BODY_TOKEN_CHARS = 400;
+const BODY_TOKEN_LIMIT = 80;
 
 const EN_STOPWORDS = new Set([
   "the",
@@ -108,6 +109,50 @@ const EN_STOPWORDS = new Set([
   "my",
   "our",
   "am",
+  "change",
+  "changes",
+  "changed",
+  "clear",
+  "view",
+  "debug",
+  "manage",
+  "handle",
+  "track",
+  "send",
+  "issue",
+  "renew",
+  "configure",
+  "measure",
+  "call",
+  "compare",
+  "run",
+  "running",
+  "add",
+  "make",
+  "get",
+  "check",
+  "management",
+  "rule",
+  "rules",
+  "code",
+  "codes",
+  "expiry",
+  "sleep",
+  "command",
+  "process",
+  "location",
+  "method",
+  "resolution",
+  "steps",
+  "step",
+  "policy",
+  "setup",
+  "data",
+  "memory",
+  "memories",
+  "record",
+  "records",
+  "value",
 ]);
 
 const CJK_STOP_BIGRAMS = new Set([
@@ -130,7 +175,43 @@ const CJK_STOP_BIGRAMS = new Set([
   "就是",
   "如果",
   "因为",
+  "because",
   "所以",
+  "哪条",
+  "条记",
+  "忆记",
+  "记录",
+  "录了",
+  "哪个",
+  "哪些",
+  "哪里",
+  "关于",
+  "有关",
+  "相关",
+  "告诉",
+  "帮我",
+  "帮忙",
+  "请问",
+  "更新",
+  "修改",
+  "查看",
+  "查找",
+  "处理",
+  "获取",
+  "运行",
+  "进行",
+  "改配",
+  "找配",
+  "规则",
+  "数据",
+  "过期",
+  "管理",
+  "排查",
+  "刷新",
+  "命令",
+  "策略",
+  "流程",
+  "期时",
 ]);
 
 export type MemoryLevel = "global" | "parent" | "project";
@@ -152,11 +233,6 @@ export interface MemoryGroup {
   items: MemoryItem[];
 }
 
-export interface MemorySectionOptions {
-  agentDir?: string;
-  stopAt?: string;
-}
-
 interface ScanStats {
   hits: number;
   misses: number;
@@ -168,10 +244,11 @@ interface ItemTokens {
   name: Set<string>;
   description: Set<string>;
   file: Set<string>;
+  body: Set<string>;
 }
 
-const ITEM_TOKENS = Symbol("pi-memory-tokens");
-type ItemWithTokens = MemoryItem & { [ITEM_TOKENS]?: ItemTokens };
+const ITEM_BODY_TEXT = Symbol("pi-memory-body-text");
+type ItemWithBodyText = MemoryItem & { [ITEM_BODY_TEXT]?: string };
 const ITEM_HAS_NAME = Symbol("pi-memory-has-name");
 const ITEM_HAS_DESCRIPTION = Symbol("pi-memory-has-description");
 type ItemWithFrontmatter = MemoryItem & {
@@ -179,10 +256,7 @@ type ItemWithFrontmatter = MemoryItem & {
   [ITEM_HAS_DESCRIPTION]?: boolean;
 };
 
-const fileCache = new Map<
-  string,
-  { mtimeMs: number; size: number; item: MemoryItem; tokens: ItemTokens }
->();
+const fileCache = new Map<string, { mtimeMs: number; size: number; item: MemoryItem }>();
 const dirCache = new Map<string, { mtimeMs: number; names: string[] }>();
 const watchers = new Map<string, FSWatcher>();
 const scanStats: ScanStats = { hits: 0, misses: 0, reads: 0, watcherEvents: 0 };
@@ -198,17 +272,6 @@ let watchEpoch = 0;
 // deleted index file is noticed and rewritten at least once per validation.
 let validationEpoch = 0;
 let lastValidationAt = 0;
-let cachedAgentDir: string | undefined;
-let lastSection:
-  | {
-      cwd: string;
-      agentDir: string;
-      stopAt: string;
-      generation: number;
-      epoch: number;
-      text: string;
-    }
-  | undefined;
 let lastGroups:
   | { cwd: string; agentDir: string; stopAt: string; generation: number; groups: MemoryGroup[] }
   | undefined;
@@ -222,8 +285,6 @@ export function resetMemoryScanCache(): void {
   cacheGeneration = 0;
   watchEpoch = 0;
   validationEpoch = 0;
-  cachedAgentDir = undefined;
-  lastSection = undefined;
   lastGroups = undefined;
   for (const watcher of watchers.values()) watcher.close();
   watchers.clear();
@@ -301,21 +362,6 @@ export function discoverMemoryDirs(
   return dirs;
 }
 
-function readBytes(file: string, size: number): string {
-  try {
-    const fd = openSync(file, "r");
-    try {
-      const buffer = Buffer.alloc(size);
-      const bytes = readSync(fd, buffer, 0, size, 0);
-      return buffer.toString("utf-8", 0, bytes).replace(/^\uFEFF/, "");
-    } finally {
-      closeSync(fd);
-    }
-  } catch {
-    return "";
-  }
-}
-
 function hasCompleteFrontmatter(text: string): boolean {
   const lines = text.split(/\r?\n/);
   if (lines[0]?.trim() !== "---") return false;
@@ -323,14 +369,6 @@ function hasCompleteFrontmatter(text: string): boolean {
     if (lines[i].trim() === "---") return true;
   }
   return false;
-}
-
-function readPrefix(file: string): string {
-  const probe = readBytes(file, READ_PROBE);
-  if (probe.startsWith("---") && !hasCompleteFrontmatter(probe)) {
-    return readBytes(file, READ_PREFIX);
-  }
-  return probe;
 }
 
 async function readBytesAsync(file: string, size: number): Promise<string> {
@@ -356,9 +394,19 @@ async function readPrefixAsync(file: string): Promise<string> {
   return probe;
 }
 
-function parseFrontmatter(text: string): { name: string; description: string; bodyStart: number } {
-  const lines = text.split(/\r?\n/);
-  if (lines[0]?.trim() !== "---") return { name: "", description: "", bodyStart: 0 };
+interface ParsedFrontmatter {
+  name: string;
+  description: string;
+  bodyStart: number;
+  hasFrontmatter: boolean;
+  closed: boolean;
+}
+
+function parseFrontmatter(text: string): ParsedFrontmatter {
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  if (lines[0]?.trim() !== "---") {
+    return { name: "", description: "", bodyStart: 0, hasFrontmatter: false, closed: false };
+  }
 
   let end = -1;
   for (let i = 1; i < lines.length; i++) {
@@ -367,7 +415,9 @@ function parseFrontmatter(text: string): { name: string; description: string; bo
       break;
     }
   }
-  if (end === -1) return { name: "", description: "", bodyStart: 0 };
+  if (end === -1) {
+    return { name: "", description: "", bodyStart: 0, hasFrontmatter: true, closed: false };
+  }
 
   let name = "";
   let description = "";
@@ -380,8 +430,10 @@ function parseFrontmatter(text: string): { name: string; description: string; bo
   }
   // A leading `---` can be a markdown rule, not frontmatter. Only trust the
   // block when it actually carries one of our fields.
-  if (!name && !description) return { name: "", description: "", bodyStart: 0 };
-  return { name, description, bodyStart: end + 1 };
+  if (!name && !description) {
+    return { name: "", description: "", bodyStart: 0, hasFrontmatter: true, closed: true };
+  }
+  return { name, description, bodyStart: end + 1, hasFrontmatter: true, closed: true };
 }
 
 function firstBodyLine(text: string, from: number): string {
@@ -440,32 +492,301 @@ function missingFrontmatterWarning(groups: MemoryGroup[]): string {
   return missing.length > 0 ? `\n\nMissing frontmatter: ${missing.join(", ")}` : "";
 }
 
-export function readMemoryItem(file: string, fileName = basename(file)): MemoryItem {
-  return memoryItemFromText(readPrefix(file), fileName);
+const WEAK_DESCRIPTION_GENERIC = new Set([
+  "project",
+  "projects",
+  "note",
+  "notes",
+  "record",
+  "records",
+  "info",
+  "information",
+  "general",
+  "misc",
+  "related",
+  "read",
+  "needed",
+  "when",
+  "use",
+  "used",
+  "using",
+  "need",
+  "file",
+  "files",
+  "data",
+  "doc",
+  "docs",
+  "documentation",
+  "detail",
+  "details",
+  "stuff",
+  "thing",
+  "things",
+  "项目",
+  "记录",
+  "相关",
+  "说明",
+  "配置",
+  "信息",
+  "内容",
+  "文档",
+  "问题",
+  "处理",
+  "文件",
+  "使用",
+  "需要",
+  "时读",
+  "时候",
+  "可以",
+  "进行",
+  "用于",
+  "以及",
+  "这个",
+  "那个",
+  "一个",
+  "当前",
+  "工作",
+  "任务",
+  "系统",
+  "数据",
+  "设置",
+  "选项",
+  "功能",
+  "方法",
+  "方式",
+  "情况",
+  "地方",
+  "部分",
+  "主要",
+  "详细",
+  "简单",
+  "普通",
+  "通用",
+  "一般",
+  "目记",
+  "要时",
+]);
+
+function weakDescriptionReason(description: string): string | null {
+  const text = description.trim();
+  if (text.length < 6) return "too short";
+  const content = [...tokenize(text)].filter((token) => !WEAK_DESCRIPTION_GENERIC.has(token));
+  if (content.length < 2) return "too generic";
+  return null;
+}
+
+function weakDescriptionWarning(groups: MemoryGroup[]): string {
+  const weak = groups.flatMap((group) =>
+    group.items.flatMap((item) =>
+      hasFrontmatterDescription(item) && weakDescriptionReason(item.description) !== null
+        ? [item.file]
+        : [],
+    ),
+  );
+  return weak.length > 0 ? `\n\nWeak description: ${weak.join(", ")}` : "";
+}
+
+export async function readMemoryItem(file: string, fileName = basename(file)): Promise<MemoryItem> {
+  return memoryItemFromText(await readPrefixAsync(file), fileName);
+}
+
+const CJK_PARTICLES = new Set([
+  "的",
+  "了",
+  "是",
+  "在",
+  "和",
+  "与",
+  "及",
+  "或",
+  "把",
+  "被",
+  "就",
+  "也",
+  "都",
+  "很",
+  "吗",
+  "呢",
+  "吧",
+  "啊",
+  "么",
+  "怎",
+  "什",
+  "哪",
+  "这",
+  "那",
+  "个",
+  "我",
+  "你",
+  "他",
+  "她",
+  "它",
+  "们",
+  "有",
+  "没",
+  "不",
+  "为",
+  "以",
+  "而",
+  "但",
+  "还",
+  "又",
+  "再",
+  "请",
+  "帮",
+  "给",
+  "让",
+  "对",
+  "向",
+  "从",
+  "到",
+]);
+
+// Query-side bilingual concepts. Both languages add the same canonical token
+// to item fields and to the prompt, so cross-language matches are symmetric
+// without changing the model-visible prompt or index.
+const FOCUS_CONCEPTS: Array<[string, string[]]> = [
+  ["@build", ["build", "compile", "bundle", "构建", "编译", "打包"]],
+  ["@deploy", ["deploy", "deployment", "ship", "部署", "上线"]],
+  ["@release", ["release", "tag", "发布", "发版", "版本号", "标签"]],
+  ["@test", ["test", "tests", "unit", "测试", "单测"]],
+  ["@file", ["file", "files", "文件"]],
+  ["@config", ["config", "configuration", "settings", "配置", "设置"]],
+  ["@database", ["database", "db", "数据库"]],
+  ["@connection", ["connection", "connect", "连接"]],
+  ["@port", ["port", "端口"]],
+  ["@api", ["api", "endpoint", "contract", "接口"]],
+  ["@prefix", ["prefix", "前缀"]],
+  ["@auth", ["auth", "login", "authentication", "鉴权", "登录", "认证"]],
+  ["@cache", ["cache", "ttl", "缓存"]],
+  ["@queue", ["queue", "message", "async", "队列", "消息", "异步"]],
+  ["@cron", ["cron", "schedule", "job", "定时", "调度"]],
+  ["@storage", ["storage", "bucket", "存储", "存储桶"]],
+  ["@attachment", ["attachment", "附件"]],
+  ["@upload", ["upload", "上传"]],
+  ["@size", ["size", "大小"]],
+  ["@limit", ["limit", "限制"]],
+  ["@error", ["error", "exception", "错误", "错误码", "异常"]],
+  ["@log", ["log", "logging", "level", "日志", "级别"]],
+  ["@metrics", ["metrics", "monitor", "alert", "监控", "指标", "告警"]],
+  ["@backup", ["backup", "back", "up", "restore", "snapshot", "备份", "恢复", "快照"]],
+  ["@migration", ["migration", "schema", "upgrade", "迁移", "表结构", "升级"]],
+  ["@dependency", ["dependency", "dependencies", "dep", "deps", "package", "依赖", "包管理"]],
+  ["@version", ["version", "版本", "版本号"]],
+  ["@security", ["security", "secret", "encryption", "安全", "密钥", "加密"]],
+  ["@network", ["network", "proxy", "网络", "代理"]],
+  ["@dns", ["dns", "domain", "resolve", "域名", "解析"]],
+  ["@tls", ["tls", "certificate", "cert", "certs", "https", "证书"]],
+  ["@container", ["container", "docker", "compose", "容器", "编排"]],
+  ["@ci", ["ci", "pipeline", "runner", "构建机", "流水线"]],
+  ["@lint", ["lint", "检查"]],
+  ["@format", ["format", "formatter", "width", "格式化", "行宽", "风格"]],
+  ["@docs", ["docs", "documentation", "guide", "文档", "说明", "手册"]],
+  ["@i18n", ["i18n", "translation", "locale", "copy", "文案", "国际化", "翻译"]],
+  ["@billing", ["billing", "price", "计费", "账单", "价格"]],
+  ["@invoice", ["invoice", "tax", "receipt", "发票", "开票", "税号"]],
+  ["@order", ["order", "checkout", "status", "订单", "下单", "状态"]],
+  ["@inventory", ["inventory", "stock", "warehouse", "库存", "扣减", "仓库"]],
+  ["@shipping", ["shipping", "logistics", "tracking", "parcel", "parcels", "物流", "快递", "轨迹"]],
+  ["@report", ["report", "export", "stats", "报表", "导出", "统计"]],
+  ["@notification", ["notification", "push", "notice", "notices", "通知", "推送", "提醒"]],
+  ["@search", ["search", "index", "query", "搜索", "索引", "查询"]],
+  ["@permission", ["permission", "role", "access", "权限", "角色", "访问"]],
+  ["@session", ["session", "会话", "登录态"]],
+  ["@token", ["token", "refresh", "令牌"]],
+  ["@webhook", ["webhook", "callback", "event", "回调", "事件"]],
+  ["@email", ["email", "mail", "template", "邮件", "模板"]],
+  ["@sms", ["sms", "短信", "验证码"]],
+  ["@firmware", ["firmware", "flash", "固件", "烧录"]],
+  ["@uart", ["uart", "serial", "baud", "串口", "波特率"]],
+  ["@gpio", ["gpio", "pin", "引脚", "电平"]],
+  ["@timer", ["timer", "interrupt", "count", "定时器", "中断", "计数"]],
+  ["@power", ["power", "current", "功耗", "电源", "休眠"]],
+  ["@sensor", ["sensor", "sample", "calibrate", "传感器", "采样", "校准"]],
+  ["@display", ["display", "screen", "显示", "屏幕"]],
+];
+
+const CJK_CONCEPT_TERMS = [
+  ...new Set(
+    FOCUS_CONCEPTS.flatMap(([, terms]) => terms.filter((term) => /[\u4e00-\u9fff]/.test(term))),
+  ),
+].sort((a, b) => b.length - a.length);
+
+const CJK_CONCEPT_TERMS_BY_FIRST = new Map<string, string[]>();
+for (const term of CJK_CONCEPT_TERMS) {
+  const first = term[0]!;
+  const list = CJK_CONCEPT_TERMS_BY_FIRST.get(first);
+  if (list) list.push(term);
+  else CJK_CONCEPT_TERMS_BY_FIRST.set(first, [term]);
 }
 
 export function tokenize(text: string): Set<string> {
   const tokens = new Set<string>();
-  const lower = text.toLowerCase();
+  const lower = text.normalize("NFKC").toLowerCase();
   // Separators (dot/hyphen) only count between word characters, so a sentence
   // period or a trailing hyphen is not part of the token.
   for (const match of lower.matchAll(/[a-z0-9](?:[a-z0-9_+]|[-.][a-z0-9_+])+/g)) {
     const word = match[0];
     if (word.length >= 2 && !EN_STOPWORDS.has(word)) {
       tokens.add(word);
-      if (word.length >= 4 && word.endsWith("s") && !word.endsWith("ss")) {
+      if (
+        word.length >= 4 &&
+        word.endsWith("s") &&
+        !word.endsWith("ss") &&
+        !word.endsWith("us") &&
+        !word.endsWith("is") &&
+        !word.endsWith("as") &&
+        !word.endsWith("os") &&
+        word !== "https"
+      ) {
         tokens.add(word.slice(0, -1));
       }
     }
   }
   for (const run of lower.match(/[\u4e00-\u9fff]+/g) ?? []) {
     if (run.length === 1) {
-      tokens.add(run);
+      if (!CJK_PARTICLES.has(run)) tokens.add(run);
       continue;
     }
-    for (let i = 0; i < run.length - 1; i += 1) {
-      const bigram = run.slice(i, i + 2);
-      if (!CJK_STOP_BIGRAMS.has(bigram)) tokens.add(bigram);
+    // Concept terms become one token each (登录态 stays 登录态, not 登录+录态);
+    // uncovered runs keep bigrams, and bigrams crossing a concept boundary
+    // (改配/找配 around 配置, 建命 around 构建) are dropped.
+    const covered = new Array<boolean>(run.length).fill(false);
+    let pos = 0;
+    while (pos < run.length) {
+      const candidates = CJK_CONCEPT_TERMS_BY_FIRST.get(run[pos]!) ?? [];
+      let matched = false;
+      for (const term of candidates) {
+        if (pos + term.length <= run.length && run.startsWith(term, pos)) {
+          for (let k = pos; k < pos + term.length; k += 1) covered[k] = true;
+          tokens.add(term);
+          pos += term.length;
+          matched = true;
+          break;
+        }
+      }
+      if (!matched) pos += 1;
+    }
+    let cursor = 0;
+    while (cursor < run.length) {
+      if (covered[cursor]) {
+        cursor += 1;
+        continue;
+      }
+      let end = cursor;
+      while (end < run.length && !covered[end]) end += 1;
+      const segment = run.slice(cursor, end);
+      if (segment.length === 1) {
+        if (!CJK_PARTICLES.has(segment)) tokens.add(segment);
+      } else {
+        for (let i = 0; i < segment.length - 1; i += 1) {
+          const bigram = segment.slice(i, i + 2);
+          if (CJK_STOP_BIGRAMS.has(bigram)) continue;
+          if (CJK_PARTICLES.has(bigram[0]!) || CJK_PARTICLES.has(bigram[1]!)) continue;
+          tokens.add(bigram);
+        }
+      }
+      cursor = end;
     }
   }
   return tokens;
@@ -473,18 +794,21 @@ export function tokenize(text: string): Set<string> {
 
 function tokensForItem(item: MemoryItem): ItemTokens {
   return {
-    name: tokenize(item.name),
-    description: tokenize(item.description),
-    file: tokenize(item.file.replace(/\.md$/i, "")),
+    name: withConcepts(tokenize(item.name)),
+    description: withConcepts(tokenize(item.description)),
+    file: withConcepts(tokenize(item.file.replace(/\.md$/i, ""))),
+    body: new Set(),
   };
 }
 
-function attachTokens(item: MemoryItem): MemoryItem {
-  Object.defineProperty(item, ITEM_TOKENS, {
-    value: tokensForItem(item),
-    enumerable: false,
-  });
-  return item;
+function extractBodyText(text: string): string {
+  const { bodyStart, hasFrontmatter, closed } = parseFrontmatter(text);
+  if (hasFrontmatter && !closed) return "";
+  return text.split(/\r?\n/).slice(bodyStart).join("\n").slice(0, BODY_TOKEN_CHARS);
+}
+
+function bodyTokensFromText(body: string): Set<string> {
+  return new Set([...withConcepts(tokenize(body))].slice(0, BODY_TOKEN_LIMIT));
 }
 
 function cacheItem(
@@ -493,12 +817,15 @@ function cacheItem(
   text: string,
   file: string,
 ): MemoryItem {
-  const item = attachTokens(memoryItemFromText(text, file));
+  const item = memoryItemFromText(text, file);
+  Object.defineProperty(item, ITEM_BODY_TEXT, {
+    value: extractBodyText(text),
+    enumerable: false,
+  });
   fileCache.set(path, {
     mtimeMs: info.mtimeMs,
     size: info.size,
     item,
-    tokens: (item as ItemWithTokens)[ITEM_TOKENS] as ItemTokens,
   });
   return item;
 }
@@ -575,14 +902,70 @@ const FOCUS_ALIASES: Record<string, string[]> = {
   版本: ["version"],
 };
 
+const TOKEN_TO_CONCEPTS = new Map<string, Set<string>>();
+for (const [concept, terms] of FOCUS_CONCEPTS) {
+  for (const term of terms) {
+    for (const token of tokenize(term)) {
+      const set = TOKEN_TO_CONCEPTS.get(token);
+      if (set) set.add(concept);
+      else TOKEN_TO_CONCEPTS.set(token, new Set([concept]));
+    }
+  }
+}
+
+function conceptsForToken(token: string): Set<string> | undefined {
+  const direct = TOKEN_TO_CONCEPTS.get(token);
+  if (direct) return direct;
+  if (token.length >= 4 && token.endsWith("s")) {
+    return TOKEN_TO_CONCEPTS.get(token.slice(0, -1));
+  }
+  return undefined;
+}
+
+function withConcepts(tokens: Set<string>): Set<string> {
+  const out = new Set(tokens);
+  for (const token of tokens) {
+    const concepts = conceptsForToken(token);
+    if (!concepts) continue;
+    for (const concept of concepts) out.add(concept);
+  }
+  return out;
+}
+
+export function focusTokensForText(text: string): Set<string> {
+  return withConcepts(tokenize(text));
+}
+
 function expandFocusTokens(tokens: Set<string>): Map<string, number> {
   const expanded = new Map<string, number>();
-  for (const token of tokens) expanded.set(token, 1);
+  const add = (token: string, weight = 1) => {
+    expanded.set(token, Math.min(2, (expanded.get(token) ?? 0) + weight));
+  };
+  const addToken = (token: string) => {
+    const concepts = conceptsForToken(token);
+    if (concepts && concepts.size > 0) {
+      for (const concept of concepts) add(concept);
+    } else {
+      add(token);
+    }
+  };
   for (const token of tokens) {
+    if (token.endsWith("s") && token.length >= 4 && tokens.has(token.slice(0, -1))) continue;
+    addToken(token);
+  }
+  for (const token of tokens) {
+    // Concept tokens already carry their bilingual synonyms; skipping the old
+    // manual aliases here avoids double-counting one query word.
+    if (conceptsForToken(token)?.size) continue;
     const aliases = FOCUS_ALIASES[token];
     if (!aliases) continue;
     for (const alias of aliases) {
-      for (const part of tokenize(alias)) expanded.set(part, 1);
+      const aliasTokens = tokenize(alias);
+      for (const part of aliasTokens) {
+        if (part === token) continue;
+        if (part.endsWith("s") && part.length >= 4 && aliasTokens.has(part.slice(0, -1))) continue;
+        addToken(part);
+      }
     }
   }
   return expanded;
@@ -610,30 +993,6 @@ function listNames(dir: string, validate: boolean): string[] {
     return names;
   } catch {
     return [];
-  }
-}
-
-function readItemCached(dir: string, file: string, validate: boolean): MemoryItem | null {
-  const path = join(dir, file);
-  const cached = fileCache.get(path);
-  if (!validate && watchers.has(dir) && cached) {
-    scanStats.hits += 1;
-    return cached.item;
-  }
-  try {
-    const info = statSync(path);
-    if (cached && cached.mtimeMs === info.mtimeMs && cached.size === info.size) {
-      scanStats.hits += 1;
-      return cached.item;
-    }
-    scanStats.misses += 1;
-    scanStats.reads += 1;
-    cacheGeneration += 1;
-    const text = readPrefix(path);
-    return cacheItem(path, info, text, file);
-  } catch {
-    fileCache.delete(path);
-    return null;
   }
 }
 
@@ -684,12 +1043,6 @@ async function mapLimit<T, R>(
   return results;
 }
 
-export function listMemoryItems(dir: string, validate = false): MemoryItem[] {
-  return listNames(dir, validate)
-    .map((name) => readItemCached(dir, name, validate))
-    .filter((item): item is MemoryItem => item !== null);
-}
-
 function storeGroups(
   key: string,
   cwd: string,
@@ -715,34 +1068,7 @@ function finishValidation(validate: boolean): void {
   }
 }
 
-/** Discovered folders that actually hold at least one memory file. */
-export function memoryGroups(
-  cwd: string,
-  agentDir = getAgentDir(),
-  stopAt?: string,
-): MemoryGroup[] {
-  // A local flag, not shared state: scans must not clear each other's
-  // validation mode if two of them overlap.
-  const validate = Date.now() - lastValidationAt >= VALIDATION_INTERVAL_MS;
-  const fast = tryLastGroups(cwd, agentDir, stopAt);
-  if (fast) return fast;
-  const key = `${cwd}|${agentDir}|${stopAt ?? ""}`;
-  if (!validate) {
-    const cached = groupsCache.get(key);
-    if (cached && cached.generation === cacheGeneration) return cached.groups;
-  }
-  try {
-    const groups = discoverMemoryDirs(cwd, agentDir, stopAt)
-      .map(({ dir, level }) => ({ dir, level, items: listMemoryItems(dir, validate) }))
-      .filter((group) => group.items.length > 0);
-    storeGroups(key, cwd, agentDir, stopAt, groups);
-    return groups;
-  } finally {
-    finishValidation(validate);
-  }
-}
-
-/** Parallel cold scan for the agent hook; warm calls still hit the caches. */
+/** Parallel scan for the agent hook, tools and commands; warm calls hit the caches. */
 export async function memoryGroupsAsync(
   cwd: string,
   agentDir = getAgentDir(),
@@ -794,6 +1120,8 @@ interface FocusPosting {
 interface FocusIndex {
   items: MemoryItem[];
   postings: Map<string, FocusPosting[]>;
+  idf: Map<string, number>;
+  lengthNorm: number[];
 }
 
 const focusIndexByGroups = new WeakMap<MemoryGroup[], FocusIndex>();
@@ -803,41 +1131,68 @@ function focusIndexFor(groups: MemoryGroup[]): FocusIndex {
   if (cached) return cached;
   const items: MemoryItem[] = [];
   const postings = new Map<string, FocusPosting[]>();
+  const docLengths: number[] = [];
   for (const group of groups) {
     for (const item of group.items) {
       const index = items.length;
       items.push(item);
-      const cachedItem = fileCache.get(join(group.dir, item.file));
-      const tokens =
-        (item as ItemWithTokens)[ITEM_TOKENS] ?? cachedItem?.tokens ?? tokensForItem(item);
-      const add = (map: Map<string, FocusPosting[]>, set: Set<string>, weight: number) => {
+      const tokens = tokensForItem(item);
+      if (tokens.body.size === 0) {
+        const bodyText = (item as ItemWithBodyText)[ITEM_BODY_TEXT];
+        if (bodyText) tokens.body = bodyTokensFromText(bodyText);
+      }
+      const tokenWeights = new Map<string, number>();
+      const add = (set: Set<string>, weight: number) => {
         for (const token of set) {
-          const posting: FocusPosting = { index, weight };
-          const list = map.get(token);
-          if (list) list.push(posting);
-          else map.set(token, [posting]);
+          // A token present in several fields counts once at its strongest field,
+          // so common words do not pile up weights across name/description/body.
+          tokenWeights.set(token, Math.max(tokenWeights.get(token) ?? 0, weight));
         }
       };
-      add(postings, tokens.name, 2);
-      add(postings, tokens.description, 1);
-      add(postings, tokens.file, 1);
+      add(tokens.name, 2);
+      add(tokens.description, 1.5);
+      add(tokens.file, 1);
+      add(tokens.body, 2);
+      docLengths.push(Math.max(1, tokenWeights.size));
+      for (const [token, weight] of tokenWeights) {
+        const posting: FocusPosting = { index, weight };
+        const list = postings.get(token);
+        if (list) list.push(posting);
+        else postings.set(token, [posting]);
+      }
     }
   }
-  const focusIndex: FocusIndex = { items, postings };
+  const totalDocs = items.length;
+  const avgLength =
+    totalDocs > 0 ? docLengths.reduce((sum, length) => sum + length, 0) / totalDocs : 1;
+  const idf = new Map<string, number>();
+  for (const [token, list] of postings) {
+    const df = list.length;
+    idf.set(token, Math.log(1 + (totalDocs - df + 0.5) / (df + 0.5)));
+  }
+  const lengthNorm = docLengths.map((length) => 1 / (0.95 + 0.05 * (length / avgLength)));
+  const focusIndex: FocusIndex = { items, postings, idf, lengthNorm };
   focusIndexByGroups.set(groups, focusIndex);
   return focusIndex;
 }
 
-/** Up to six file names whose name/description/filename overlaps the prompt. */
-export function focusNames(groups: MemoryGroup[], prompt: string, limit = FOCUS_MAX): string[] {
+/** Ranked Focus candidates with their scores (for evaluation and tests). */
+export function focusRanked(
+  groups: MemoryGroup[],
+  prompt: string,
+): Array<{ file: string; score: number }> {
   if (!prompt) return [];
   const promptTokens = expandFocusTokens(tokenize(prompt));
   if (promptTokens.size === 0) return [];
   const index = focusIndexFor(groups);
   const scores = new Map<number, number>();
-  for (const token of promptTokens.keys()) {
+  for (const [token, queryWeight] of promptTokens) {
+    const idf = index.idf.get(token) ?? 0;
+    if (idf === 0) continue;
     for (const posting of index.postings.get(token) ?? []) {
-      scores.set(posting.index, (scores.get(posting.index) ?? 0) + posting.weight);
+      const contribution =
+        queryWeight * posting.weight * idf * (index.lengthNorm[posting.index] ?? 1);
+      scores.set(posting.index, (scores.get(posting.index) ?? 0) + contribution);
     }
   }
   const ranked: Array<{ file: string; score: number }> = [];
@@ -847,8 +1202,17 @@ export function focusNames(groups: MemoryGroup[], prompt: string, limit = FOCUS_
     if (item) ranked.push({ file: item.file, score });
   }
   ranked.sort((a, b) => b.score - a.score || a.file.localeCompare(b.file));
+  return ranked;
+}
+
+/** Up to six file names whose name/description/filename/body-prefix overlaps the prompt. */
+export function focusNames(groups: MemoryGroup[], prompt: string, limit = FOCUS_MAX): string[] {
+  const ranked = focusRanked(groups, prompt);
+  if (ranked.length === 0) return [];
+  const cutoff = Math.max(FOCUS_MIN_SCORE, ranked[0]!.score * FOCUS_RELATIVE_THRESHOLD);
   const files: string[] = [];
   for (const entry of ranked) {
+    if (entry.score < cutoff) break;
     if (files.includes(entry.file)) continue;
     files.push(entry.file);
     if (files.length >= limit) break;
@@ -1026,14 +1390,18 @@ function uniqueMemoryFile(name: string, groups: MemoryGroup[]): string | null {
  * `<index folder>/<name>.md`, where nothing exists, and lose a round trip to the
  * error. Only a name that matches exactly one memory qualifies.
  */
-export function repairReadPath(path: string, cwd: string, agentDir = getAgentDir()): string | null {
+export async function repairReadPath(
+  path: string,
+  cwd: string,
+  agentDir = getAgentDir(),
+): Promise<string | null> {
   const slashed = slashPath(path);
   const name = slashed.slice(slashed.lastIndexOf("/") + 1);
   // The scan accepts any case of the extension, so accept the same here.
   if (!name.toLowerCase().endsWith(".md") || !insideIndexCache(slashed, cwd, agentDir)) return null;
   // Whatever really exists there (the index itself) is read as asked.
   if (existsSync(resolveToolPath(path, cwd))) return null;
-  const file = uniqueMemoryFile(name, memoryGroups(cwd, agentDir));
+  const file = uniqueMemoryFile(name, await memoryGroupsAsync(cwd, agentDir));
   return file !== null && existsSync(file) ? file : null;
 }
 
@@ -1041,14 +1409,14 @@ export function repairReadPath(path: string, cwd: string, agentDir = getAgentDir
  * Why a write into the index cache is refused, or null for any other path. The
  * message names the memory the model most likely meant, so it can retry at once.
  */
-export function cacheWriteRefusal(
+export async function cacheWriteRefusal(
   path: string,
   cwd: string,
   agentDir = getAgentDir(),
-): string | null {
+): Promise<string | null> {
   const slashed = slashPath(path);
   if (!insideIndexCache(slashed, cwd, agentDir)) return null;
-  const groups = memoryGroups(cwd, agentDir);
+  const groups = await memoryGroupsAsync(cwd, agentDir);
   const file = uniqueMemoryFile(slashed.slice(slashed.lastIndexOf("/") + 1), groups);
   const dirs = [...new Set(groups.map((group) => group.dir.replace(/\\/g, "/")))];
   const where =
@@ -1060,7 +1428,7 @@ export function cacheWriteRefusal(
   return `pi-memory: "${slashed}" is the generated index cache, not a memory file; nothing was written there.${where}`;
 }
 
-function buildMemorySection(
+export function buildMemorySection(
   cwd: string,
   groups: MemoryGroup[],
   agentDir: string,
@@ -1102,62 +1470,16 @@ function buildMemorySection(
   // Also do not cache a scan that raced with a watcher event.
   if (unstable) {
     sectionCache.delete(key);
-    if (
-      lastSection &&
-      lastSection.cwd === cwd &&
-      lastSection.agentDir === agentDir &&
-      lastSection.stopAt === (stopAt ?? "")
-    ) {
-      lastSection = undefined;
-    }
   } else if (groups.length > 0) {
     sectionCache.set(key, { generation: cacheGeneration, epoch: validationEpoch, text });
-    lastSection = {
-      cwd,
-      agentDir,
-      stopAt: stopAt ?? "",
-      generation: cacheGeneration,
-      epoch: validationEpoch,
-      text,
-    };
   } else {
     sectionCache.delete(key);
-    if (
-      lastSection &&
-      lastSection.cwd === cwd &&
-      lastSection.agentDir === agentDir &&
-      lastSection.stopAt === (stopAt ?? "")
-    ) {
-      lastSection = undefined;
-    }
   }
   return text;
 }
 
-function sectionKey(cwd: string, agentDir: string, stopAt?: string): string {
-  return `${cwd}|${agentDir}|${stopAt ?? ""}`;
-}
-
 function validationDue(): boolean {
   return Date.now() - lastValidationAt >= VALIDATION_INTERVAL_MS;
-}
-
-function agentDirCached(): string {
-  return cachedAgentDir ?? (cachedAgentDir = getAgentDir());
-}
-
-function tryLastSection(cwd: string, agentDir: string, stopAt?: string): string | undefined {
-  if (!lastSection || validationDue()) return undefined;
-  if (
-    lastSection.generation === cacheGeneration &&
-    lastSection.epoch === validationEpoch &&
-    lastSection.cwd === cwd &&
-    lastSection.agentDir === agentDir &&
-    lastSection.stopAt === (stopAt ?? "")
-  ) {
-    return lastSection.text;
-  }
-  return undefined;
 }
 
 function tryLastGroups(cwd: string, agentDir: string, stopAt?: string): MemoryGroup[] | undefined {
@@ -1173,57 +1495,18 @@ function tryLastGroups(cwd: string, agentDir: string, stopAt?: string): MemoryGr
   return undefined;
 }
 
-/** Cached section text is reusable unless it is empty. */
-function sectionUsable(text: string): boolean {
-  return text !== NO_FILES;
-}
-
-export function memorySection(cwd: string, options: MemorySectionOptions = {}): string {
-  const agentDir = options.agentDir ?? agentDirCached();
-  const fast = tryLastSection(cwd, agentDir, options.stopAt);
-  if (fast !== undefined && sectionUsable(fast)) return fast;
-  const key = sectionKey(cwd, agentDir, options.stopAt);
-  if (!validationDue()) {
-    const cached = sectionCache.get(key);
-    if (
-      cached &&
-      cached.generation === cacheGeneration &&
-      cached.epoch === validationEpoch &&
-      sectionUsable(cached.text)
-    ) {
-      return cached.text;
-    }
-  }
-  const groups = memoryGroups(cwd, agentDir, options.stopAt);
-  return buildMemorySection(cwd, groups, agentDir, options.stopAt);
-}
-
 const MEMORY_FRONTMATTER_HINT =
-  "pi-memory: memory files need frontmatter with a non-empty name and description:\n---\nname: <short name>\ndescription: <what it is + when to read>\n---\n<body>\nRewrite the file with this frontmatter.";
+  "pi-memory: memory files need frontmatter with a non-empty name and description:\n---\nname: <short topic>\ndescription: <topic + trigger words/synonyms + when to read>\n---\n<body>\nExample: description: 缓存 key 前缀与 TTL；排查缓存、过期、清理时读\nRewrite the file with this frontmatter.";
+
+const MEMORY_EDIT_UNVERIFIABLE =
+  "pi-memory: could not read the current memory file or apply this edit to it to check the resulting frontmatter (file missing, oldText missing, not unique, overlapping, empty, or unchanged). Read the file again (or use write to create it) and retry with an exact, unique oldText; nothing was written.";
 
 function memoryFrontmatterIssue(content: string): string | null {
-  const lines = content.replace(/^\uFEFF/, "").split(/\r?\n/);
-  if (lines[0]?.trim() !== "---") return "missing frontmatter";
-  let end = -1;
-  for (let i = 1; i < lines.length; i += 1) {
-    if (lines[i]?.trim() === "---") {
-      end = i;
-      break;
-    }
-  }
-  if (end < 0) return "missing closing ---";
-  let name = "";
-  let description = "";
-  for (let i = 1; i < end; i += 1) {
-    const match = /^([A-Za-z0-9_-]+)\s*:\s*(.*)$/.exec(lines[i] ?? "");
-    if (match?.[1] === "name") {
-      name = (match[2] ?? "").trim().replace(/^["']|["']$/g, "");
-    } else if (match?.[1] === "description") {
-      description = (match[2] ?? "").trim().replace(/^["']|["']$/g, "");
-    }
-  }
-  if (isMissingFieldValue(name)) return "missing name";
-  if (isMissingFieldValue(description)) return "missing description";
+  const parsed = parseFrontmatter(content);
+  if (!parsed.hasFrontmatter) return "missing frontmatter";
+  if (!parsed.closed) return "missing closing ---";
+  if (isMissingFieldValue(parsed.name)) return "missing name";
+  if (isMissingFieldValue(parsed.description)) return "missing description";
   return null;
 }
 
@@ -1239,33 +1522,190 @@ function isMemoryFilePath(path: string, cwd: string): boolean {
   );
 }
 
-function normalizeEditText(text: string): string {
-  return text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+function stripBom(text: string): string {
+  return text.startsWith("\uFEFF") ? text.slice(1) : text;
 }
 
-function applyMemoryEdits(
+function normalizeToLF(text: string): string {
+  return text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+}
+
+function normalizeForFuzzyMatch(text: string): string {
+  return text
+    .normalize("NFKC")
+    .split("\n")
+    .map((line) => line.trimEnd())
+    .join("\n")
+    .replace(/[\u2018\u2019\u201A\u201B]/g, "'")
+    .replace(/[\u201C\u201D\u201E\u201F]/g, '"')
+    .replace(/[\u2010\u2011\u2012\u2013\u2014\u2015\u2212]/g, "-")
+    .replace(/[\u00A0\u2002-\u200A\u202F\u205F\u3000]/g, " ");
+}
+
+interface EditMatch {
+  found: boolean;
+  index: number;
+  matchLength: number;
+  usedFuzzyMatch: boolean;
+}
+
+function fuzzyFindText(content: string, oldText: string): EditMatch {
+  const exactIndex = content.indexOf(oldText);
+  if (exactIndex !== -1) {
+    return { found: true, index: exactIndex, matchLength: oldText.length, usedFuzzyMatch: false };
+  }
+  const fuzzyContent = normalizeForFuzzyMatch(content);
+  const fuzzyOldText = normalizeForFuzzyMatch(oldText);
+  const fuzzyIndex = fuzzyContent.indexOf(fuzzyOldText);
+  if (fuzzyIndex === -1) {
+    return { found: false, index: -1, matchLength: 0, usedFuzzyMatch: false };
+  }
+  return {
+    found: true,
+    index: fuzzyIndex,
+    matchLength: fuzzyOldText.length,
+    usedFuzzyMatch: true,
+  };
+}
+
+function countEditOccurrences(content: string, oldText: string): number {
+  const fuzzyContent = normalizeForFuzzyMatch(content);
+  const fuzzyOldText = normalizeForFuzzyMatch(oldText);
+  return fuzzyContent.split(fuzzyOldText).length - 1;
+}
+
+interface EditReplacement {
+  matchIndex: number;
+  matchLength: number;
+  newText: string;
+}
+
+function lineSpans(content: string): Array<{ start: number; end: number }> {
+  let offset = 0;
+  return (content.match(/[^\n]*\n|[^\n]+/g) ?? []).map((line) => {
+    const span = { start: offset, end: offset + line.length };
+    offset = span.end;
+    return span;
+  });
+}
+
+function applyEditReplacements(
+  content: string,
+  replacements: EditReplacement[],
+  offset = 0,
+): string {
+  let result = content;
+  for (let i = replacements.length - 1; i >= 0; i -= 1) {
+    const replacement = replacements[i]!;
+    const matchIndex = replacement.matchIndex - offset;
+    result =
+      result.substring(0, matchIndex) +
+      replacement.newText +
+      result.substring(matchIndex + replacement.matchLength);
+  }
+  return result;
+}
+
+function widenEditReplacements(
+  originalContent: string,
+  baseContent: string,
+  replacements: EditReplacement[],
+): EditReplacement[] {
+  const originalLines = lineSpans(originalContent);
+  const baseLines = lineSpans(baseContent);
+  if (originalLines.length !== baseLines.length) {
+    throw new Error("base content has a different line count");
+  }
+  const groups: Array<{ startLine: number; endLine: number; replacements: EditReplacement[] }> = [];
+  const sorted = [...replacements].sort((a, b) => a.matchIndex - b.matchIndex);
+  for (const replacement of sorted) {
+    const replacementStart = replacement.matchIndex;
+    const replacementEnd = replacement.matchIndex + replacement.matchLength;
+    let startLine = -1;
+    for (let i = 0; i < baseLines.length; i += 1) {
+      const line = baseLines[i]!;
+      if (replacementStart >= line.start && replacementStart < line.end) {
+        startLine = i;
+        break;
+      }
+    }
+    if (startLine === -1) throw new Error("replacement outside base content");
+    let endLine = startLine;
+    while (endLine < baseLines.length && baseLines[endLine]!.end < replacementEnd) {
+      endLine += 1;
+    }
+    if (endLine >= baseLines.length) throw new Error("replacement outside base content");
+    const endLineExclusive = endLine + 1;
+    const current = groups[groups.length - 1];
+    if (current && startLine < current.endLine) {
+      current.endLine = Math.max(current.endLine, endLineExclusive);
+      current.replacements.push(replacement);
+      continue;
+    }
+    groups.push({ startLine, endLine: endLineExclusive, replacements: [replacement] });
+  }
+  return groups.map((group) => {
+    const groupStartOffset = baseLines[group.startLine]!.start;
+    const groupEndOffset = baseLines[group.endLine - 1]!.end;
+    const originalStart = originalLines[group.startLine]!.start;
+    return {
+      matchIndex: originalStart,
+      matchLength: originalLines[group.endLine - 1]!.end - originalStart,
+      newText: applyEditReplacements(
+        baseContent.slice(groupStartOffset, groupEndOffset),
+        group.replacements,
+        groupStartOffset,
+      ),
+    };
+  });
+}
+
+export function applyMemoryEdits(
   text: string,
   edits: Array<{ oldText: string; newText: string }>,
 ): string | null {
-  // Mirror Pi's edit tool: normalize BOM/CRLF, match every oldText against the
-  // original content, then splice non-overlapping ranges from the end. Using
-  // slices avoids String.replace's "$" replacement-pattern semantics.
-  const base = normalizeEditText(text);
-  const ranges: Array<{ start: number; end: number; newText: string }> = [];
-  for (const edit of edits) {
-    const oldText = normalizeEditText(edit.oldText);
-    if (!oldText) return null;
-    const start = base.indexOf(oldText);
-    if (start < 0 || base.indexOf(oldText, start + 1) >= 0) return null;
-    const end = start + oldText.length;
-    if (ranges.some((range) => start < range.end && end > range.start)) return null;
-    ranges.push({ start, end, newText: normalizeEditText(edit.newText) });
+  // Mirror Pi's edit tool: strip BOM, normalize line endings, match every
+  // oldText against the original content (exact first, then fuzzy using the
+  // same normalization Pi applies), then splice non-overlapping ranges from
+  // the end. Using slices avoids String.replace's "$" replacement semantics.
+  try {
+    const base = normalizeToLF(stripBom(text));
+    const normalizedEdits = edits.map((edit) => ({
+      oldText: normalizeToLF(edit.oldText),
+      newText: normalizeToLF(edit.newText),
+    }));
+    if (normalizedEdits.some((edit) => edit.oldText.length === 0)) return null;
+    const initialMatches = normalizedEdits.map((edit) => fuzzyFindText(base, edit.oldText));
+    const usedFuzzyMatch = initialMatches.some((match) => match.usedFuzzyMatch);
+    const replacementBase = usedFuzzyMatch ? normalizeForFuzzyMatch(base) : base;
+    const matched: Array<EditReplacement & { editIndex: number }> = [];
+    for (let i = 0; i < normalizedEdits.length; i += 1) {
+      const edit = normalizedEdits[i]!;
+      const match = fuzzyFindText(replacementBase, edit.oldText);
+      if (!match.found) return null;
+      if (countEditOccurrences(replacementBase, edit.oldText) > 1) return null;
+      matched.push({
+        editIndex: i,
+        matchIndex: match.index,
+        matchLength: match.matchLength,
+        newText: edit.newText,
+      });
+    }
+    matched.sort((a, b) => a.matchIndex - b.matchIndex);
+    for (let i = 1; i < matched.length; i += 1) {
+      const previous = matched[i - 1]!;
+      const current = matched[i]!;
+      if (previous.matchIndex + previous.matchLength > current.matchIndex) return null;
+    }
+    const replacements = usedFuzzyMatch
+      ? widenEditReplacements(base, replacementBase, matched)
+      : matched;
+    const out = applyEditReplacements(base, replacements);
+    if (out === base) return null;
+    return out;
+  } catch {
+    return null;
   }
-  let out = base;
-  for (const range of ranges.sort((a, b) => b.start - a.start)) {
-    out = out.slice(0, range.start) + range.newText + out.slice(range.end);
-  }
-  return out;
 }
 
 interface EntryGroup {
@@ -1293,37 +1733,43 @@ export default function workspaceMemory(pi: ExtensionAPI) {
   // names that file, so the model's next edit does not aim next to the index.
   const redirectedReads = new Map<string, string>();
 
-  pi.on("tool_call", (event, ctx) => {
+  pi.on("tool_call", async (event, ctx) => {
     if (isToolCallEventType("read", event)) {
-      const file = repairReadPath(event.input.path, ctx.cwd);
+      const file = await repairReadPath(event.input.path, ctx.cwd);
       if (file === null) return;
       event.input.path = file;
       redirectedReads.set(event.toolCallId, file);
       return;
     }
     if (isToolCallEventType("write", event) || isToolCallEventType("edit", event)) {
-      const reason = cacheWriteRefusal(event.input.path, ctx.cwd);
+      const reason = await cacheWriteRefusal(event.input.path, ctx.cwd);
       if (reason !== null) return { block: true, reason };
       if (isMemoryFilePath(event.input.path, ctx.cwd)) {
-        let content: string | null = null;
+        let content: string;
         if (isToolCallEventType("write", event)) {
           content = event.input.content;
         } else {
+          let simulated: string | null = null;
           try {
             const existing = readFileSync(resolveToolPath(event.input.path, ctx.cwd), "utf-8");
-            content = applyMemoryEdits(existing, event.input.edits);
+            simulated = applyMemoryEdits(existing, event.input.edits);
           } catch {
-            content = null;
+            simulated = null;
           }
+          // Fail closed: if the edit cannot be simulated, Pi might still apply
+          // it (for example after a parallel edit changed the file), so block
+          // instead of letting the frontmatter check be skipped.
+          if (simulated === null) {
+            return { block: true, reason: MEMORY_EDIT_UNVERIFIABLE };
+          }
+          content = simulated;
         }
-        if (content !== null) {
-          const issue = memoryFrontmatterIssue(content);
-          if (issue !== null) {
-            return {
-              block: true,
-              reason: `${MEMORY_FRONTMATTER_HINT} (${issue}; nothing was written.)`,
-            };
-          }
+        const issue = memoryFrontmatterIssue(content);
+        if (issue !== null) {
+          return {
+            block: true,
+            reason: `${MEMORY_FRONTMATTER_HINT} (${issue}; nothing was written.)`,
+          };
         }
       }
     }
@@ -1411,17 +1857,17 @@ export default function workspaceMemory(pi: ExtensionAPI) {
         );
         return;
       }
+      const warnings = `${missingFrontmatterWarning(groups)}${weakDescriptionWarning(groups)}`;
       if (args.trim() === "list") {
         const lines = groups.map(
           (group) =>
             `${group.dir.replace(/\\/g, "/")}:\n${group.items.map((item) => `  ${item.file}`).join("\n")}`,
         );
-        const warning = missingFrontmatterWarning(groups);
-        ctx.ui.notify(`${lines.join("\n")}${warning}`, "info");
+        ctx.ui.notify(`${lines.join("\n")}${warnings}`, "info");
         return;
       }
       pi.appendEntry(PREVIEW_TYPE, {
-        text: `${buildMemorySection(ctx.cwd, groups, getAgentDir())}${missingFrontmatterWarning(groups)}`,
+        text: `${buildMemorySection(ctx.cwd, groups, getAgentDir())}${warnings}`,
       });
     },
   });

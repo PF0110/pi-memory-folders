@@ -12,14 +12,14 @@ import { join, relative } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import workspaceMemory, {
+  buildMemorySection,
   cacheWriteRefusal,
   discoverMemoryDirs,
   focusNames,
+  getAgentDir,
   getMemoryScanStats,
   indexFilePath,
-  memoryGroups,
   memoryGroupsAsync,
-  memorySection,
   readMemoryItem,
   repairReadPath,
   resetMemoryScanCache,
@@ -66,6 +66,15 @@ function memoryProject(count = 1): { root: string; agentDir: string; project: st
   return { root, agentDir, project };
 }
 
+async function section(
+  project: string,
+  options: { agentDir?: string; stopAt?: string } = {},
+): Promise<string> {
+  const agentDir = options.agentDir ?? getAgentDir();
+  const groups = await memoryGroupsAsync(project, agentDir, options.stopAt);
+  return buildMemorySection(project, groups, agentDir, options.stopAt);
+}
+
 afterEach(() => {
   vi.useRealTimers();
   resetMemoryScanCache();
@@ -74,7 +83,7 @@ afterEach(() => {
 });
 
 describe("discoverMemoryDirs", () => {
-  it("returns global first, then ancestors root-to-cwd", () => {
+  it("returns global first, then ancestors root-to-cwd", async () => {
     const root = tempDir();
     const agentDir = join(root, "agent");
     const project = join(root, "repo", "sub");
@@ -91,7 +100,7 @@ describe("discoverMemoryDirs", () => {
     expect(found[2].dir).toBe(join(project, "pi-memory"));
   });
 
-  it("skips levels without a pi-memory folder", () => {
+  it("skips levels without a pi-memory folder", async () => {
     const root = tempDir();
     const project = join(root, "a", "b");
     mkdirSync(project, { recursive: true });
@@ -103,7 +112,7 @@ describe("discoverMemoryDirs", () => {
     expect(found).toEqual([]);
   });
 
-  it("stops scanning at the stopAt directory", () => {
+  it("stops scanning at the stopAt directory", async () => {
     const root = tempDir();
     const project = join(root, "project");
     mkdirSync(join(root, "pi-memory"), { recursive: true });
@@ -116,7 +125,7 @@ describe("discoverMemoryDirs", () => {
 });
 
 describe("readMemoryItem", () => {
-  it("reads name and description from frontmatter", () => {
+  it("reads name and description from frontmatter", async () => {
     const dir = tempDir();
     const file = join(dir, "pnpm.md");
     writeFileSync(
@@ -124,50 +133,50 @@ describe("readMemoryItem", () => {
       "---\nname: 用 pnpm\ndescription: 这个项目包管理用 pnpm\ntype: project\n---\n\n细节随便写。\n",
     );
 
-    expect(readMemoryItem(file)).toEqual({
+    expect(await readMemoryItem(file)).toEqual({
       name: "用 pnpm",
       description: "这个项目包管理用 pnpm",
       file: "pnpm.md",
     });
   });
 
-  it("falls back to the filename and first body line without frontmatter", () => {
+  it("falls back to the filename and first body line without frontmatter", async () => {
     const dir = tempDir();
     const file = join(dir, "回答中文.md");
     writeFileSync(file, "\n# 回答一律用中文\n\n正文\n");
 
-    expect(readMemoryItem(file)).toEqual({
+    expect(await readMemoryItem(file)).toEqual({
       name: "回答中文",
       description: "回答一律用中文",
       file: "回答中文.md",
     });
   });
 
-  it("treats a leading horizontal rule as body, not frontmatter", () => {
+  it("treats a leading horizontal rule as body, not frontmatter", async () => {
     const dir = tempDir();
     const file = join(dir, "rule.md");
     writeFileSync(file, "---\n# Title\n---\nBody line\n");
 
-    expect(readMemoryItem(file)).toEqual({
+    expect(await readMemoryItem(file)).toEqual({
       name: "rule",
       description: "Title",
       file: "rule.md",
     });
   });
 
-  it("reads only the top of large files", () => {
+  it("reads only the top of large files", async () => {
     const dir = tempDir();
     const file = join(dir, "big.md");
     writeFileSync(file, "---\nname: big\ndescription: 大文件的摘要\n---\n" + "x".repeat(100_000));
 
-    expect(readMemoryItem(file)).toEqual({
+    expect(await readMemoryItem(file)).toEqual({
       name: "big",
       description: "大文件的摘要",
       file: "big.md",
     });
   });
 
-  it("handles CRLF line endings and a BOM", () => {
+  it("handles CRLF line endings and a BOM", async () => {
     const dir = tempDir();
     const file = join(dir, "crlf.md");
     writeFileSync(
@@ -175,41 +184,41 @@ describe("readMemoryItem", () => {
       "\uFEFF---\r\nname: 用 pnpm\r\ndescription: 包管理用 pnpm\r\n---\r\n正文\r\n",
     );
 
-    expect(readMemoryItem(file)).toEqual({
+    expect(await readMemoryItem(file)).toEqual({
       name: "用 pnpm",
       description: "包管理用 pnpm",
       file: "crlf.md",
     });
   });
 
-  it("ignores a header without a closing marker", () => {
+  it("ignores a header without a closing marker", async () => {
     const dir = tempDir();
     const file = join(dir, "open.md");
     writeFileSync(file, "---\n# Title\nrest of body\n");
 
-    expect(readMemoryItem(file)).toEqual({
+    expect(await readMemoryItem(file)).toEqual({
       name: "open",
       description: "Title",
       file: "open.md",
     });
   });
 
-  it("truncates long descriptions at 80 characters", () => {
+  it("truncates long descriptions at 80 characters", async () => {
     const dir = tempDir();
     const file = join(dir, "long.md");
     writeFileSync(file, `---\nname: long\ndescription: ${"x".repeat(200)}\n---\n`);
 
-    const item = readMemoryItem(file);
+    const item = await readMemoryItem(file);
     expect(item.description).toBe(`${"x".repeat(79)}…`);
     expect(item.description.length).toBe(80);
   });
 
-  it("marks empty files instead of dropping them", () => {
+  it("marks empty files instead of dropping them", async () => {
     const dir = tempDir();
     const file = join(dir, "第一条相关记忆.md");
     writeFileSync(file, "");
 
-    expect(readMemoryItem(file)).toEqual({
+    expect(await readMemoryItem(file)).toEqual({
       name: "第一条相关记忆",
       description: "(empty)",
       file: "第一条相关记忆.md",
@@ -217,8 +226,8 @@ describe("readMemoryItem", () => {
   });
 });
 
-describe("memoryGroups", () => {
-  it("keeps only folders that hold memory files", () => {
+describe("memoryGroupsAsync", () => {
+  it("keeps only folders that hold memory files", async () => {
     const root = tempDir();
     const agentDir = join(root, "agent");
     const project = join(root, "project");
@@ -226,7 +235,7 @@ describe("memoryGroups", () => {
     mkdirSync(join(project, "pi-memory"), { recursive: true });
     writeMemoryFile(join(project, "pi-memory"), "pnpm.md", "用 pnpm", "项目包管理用 pnpm");
 
-    const groups = memoryGroups(project, agentDir, root);
+    const groups = await memoryGroupsAsync(project, agentDir, root);
 
     expect(groups.map((group) => group.level)).toEqual(["project"]);
     expect(groups[0].items.map((item) => item.file)).toEqual(["pnpm.md"]);
@@ -234,7 +243,7 @@ describe("memoryGroups", () => {
 });
 
 describe("focusNames", () => {
-  it("returns matching file names only, and nothing for unrelated prompts", () => {
+  it("returns matching file names only, and nothing for unrelated prompts", async () => {
     const root = tempDir();
     const agentDir = join(root, "agent");
     const project = join(root, "project");
@@ -249,7 +258,7 @@ describe("focusNames", () => {
     );
     vi.stubEnv("PI_CODING_AGENT_DIR", agentDir);
 
-    const groups = memoryGroups(project, agentDir, root);
+    const groups = await memoryGroupsAsync(project, agentDir, root);
 
     expect(focusNames(groups, "构建命令是什么")).toEqual(["build.md"]);
     expect(focusNames(groups, "Do E2E tests need the app running first?")).toContain("e2e.md");
@@ -258,8 +267,8 @@ describe("focusNames", () => {
   });
 });
 
-describe("memorySection", () => {
-  it("inlines the full menu without relevance markers", () => {
+describe("buildMemorySection", () => {
+  it("inlines the full menu without relevance markers", async () => {
     const root = tempDir();
     const agentDir = join(root, "agent");
     const project = join(root, "repo");
@@ -268,7 +277,7 @@ describe("memorySection", () => {
     writeMemoryFile(join(agentDir, "pi-memory"), "中文.md", "回答中文", "用户要求所有回答用中文");
     writeMemoryFile(join(project, "pi-memory"), "pnpm.md", "用 pnpm", "项目包管理用 pnpm");
 
-    const text = memorySection(project, { agentDir, stopAt: root });
+    const text = await section(project, { agentDir, stopAt: root });
 
     expect(text).toContain("Memory:");
     expect(text).toContain("Global (");
@@ -277,33 +286,33 @@ describe("memorySection", () => {
     expect(text).not.toContain("★");
   });
 
-  it("renders the Parent group label", () => {
+  it("renders the Parent group label", async () => {
     const root = tempDir();
     const project = join(root, "repo", "sub");
     mkdirSync(join(root, "repo", "pi-memory"), { recursive: true });
     mkdirSync(project, { recursive: true });
     writeMemoryFile(join(root, "repo", "pi-memory"), "parent.md", "共享约定", "仓库级共享约定");
 
-    const text = memorySection(project, { agentDir: join(root, "agent"), stopAt: root });
+    const text = await section(project, { agentDir: join(root, "agent"), stopAt: root });
 
     expect(text).toContain("Parent (");
     expect(text).toContain("- 共享约定 — 仓库级共享约定 (parent.md)");
   });
 
-  it("hints how to create the first memory when none exist", () => {
+  it("hints how to create the first memory when none exist", async () => {
     const root = tempDir();
     const project = join(root, "empty");
     mkdirSync(project, { recursive: true });
 
-    const text = memorySection(project, { agentDir: join(root, "agent"), stopAt: root });
+    const text = await section(project, { agentDir: join(root, "agent"), stopAt: root });
     expect(text).toContain("none yet");
     expect(text).not.toContain("Global (");
   });
 
-  it("switches to a pointer and cache file above twelve entries", () => {
+  it("switches to a pointer and cache file above twelve entries", async () => {
     const { root, agentDir, project } = memoryProject(13);
 
-    const text = memorySection(project, { agentDir, stopAt: root });
+    const text = await section(project, { agentDir, stopAt: root });
     const path = indexFilePath(project, agentDir);
 
     expect(text).toContain("Index:");
@@ -314,29 +323,29 @@ describe("memorySection", () => {
     expect(index).toContain("## Project (");
   });
 
-  it("caps the generated index at 150 lines", () => {
+  it("caps the generated index at 150 lines", async () => {
     const { root, agentDir, project } = memoryProject(200);
 
-    memorySection(project, { agentDir, stopAt: root });
+    await section(project, { agentDir, stopAt: root });
     const index = readFileSync(indexFilePath(project, agentDir), "utf-8");
 
     expect(index.trimEnd().split("\n").length).toBeLessThanOrEqual(150);
     expect(index).toContain("list truncated");
   });
 
-  it("keeps the index file unchanged when nothing changed", () => {
+  it("keeps the index file unchanged when nothing changed", async () => {
     const { root, agentDir, project } = memoryProject(13);
-    memorySection(project, { agentDir, stopAt: root });
+    await section(project, { agentDir, stopAt: root });
     const path = indexFilePath(project, agentDir);
     const first = statSync(path);
 
-    memorySection(project, { agentDir, stopAt: root });
+    await section(project, { agentDir, stopAt: root });
     const second = statSync(path);
 
     expect(second.mtimeMs).toBe(first.mtimeMs);
   });
 
-  it("keeps the exact prompt format for a fixed fixture (golden)", () => {
+  it("keeps the exact prompt format for a fixed fixture (golden)", async () => {
     const root = tempDir();
     const agentDir = join(root, "agent");
     const project = join(root, "repo");
@@ -345,10 +354,10 @@ describe("memorySection", () => {
     writeMemoryFile(join(agentDir, "pi-memory"), "中文.md", "回答中文", "用户要求所有回答用中文");
     writeMemoryFile(join(project, "pi-memory"), "pnpm.md", "用 pnpm", "项目包管理用 pnpm");
 
-    const text = memorySection(project, { agentDir, stopAt: root });
+    const text = await section(project, { agentDir, stopAt: root });
 
     expect(text.split(root.replace(/\\/g, "/")).join("<ROOT>")).toBe(
-      `Memory: read when the description matters; write pi-memory/<name>.md (name/description).
+      `Memory: read when relevant; write pi-memory/<name>.md (name/description: topic+when).
 Global (<ROOT>/agent/pi-memory):
 - 回答中文 — 用户要求所有回答用中文 (中文.md)
 Project (<ROOT>/repo/pi-memory):
@@ -382,22 +391,22 @@ describe("scan cache", () => {
     expect(groups.flatMap((group) => group.items.map((item) => item.file))).toContain("first.md");
   });
 
-  it("does not read file contents again when nothing changed", () => {
+  it("does not read file contents again when nothing changed", async () => {
     const { root, agentDir, project } = memoryProject(3);
 
-    memorySection(project, { agentDir, stopAt: root });
+    await section(project, { agentDir, stopAt: root });
     const first = getMemoryScanStats();
     expect(first.reads).toBeGreaterThan(0);
 
-    memorySection(project, { agentDir, stopAt: root });
+    await section(project, { agentDir, stopAt: root });
     const second = getMemoryScanStats();
     expect(second.reads).toBe(first.reads);
   });
 
-  it("re-reads a file after it changes", () => {
+  it("re-reads a file after it changes", async () => {
     const { root, agentDir, project } = memoryProject(1);
 
-    memorySection(project, { agentDir, stopAt: root });
+    await section(project, { agentDir, stopAt: root });
 
     writeMemoryFile(
       join(project, "pi-memory"),
@@ -406,18 +415,18 @@ describe("scan cache", () => {
       "更新后的摘要内容更长一些",
     );
     resetMemoryScanCache();
-    const text = memorySection(project, { agentDir, stopAt: root });
+    const text = await section(project, { agentDir, stopAt: root });
 
     expect(text).toContain("更新后的摘要内容更长一些");
     expect(getMemoryScanStats().reads).toBeGreaterThan(0);
   });
 
-  it("drops deleted files from the menu", () => {
+  it("drops deleted files from the menu", async () => {
     const { root, agentDir, project } = memoryProject(2);
     rmSync(join(project, "pi-memory", "memory-00.md"));
     resetMemoryScanCache();
 
-    const text = memorySection(project, { agentDir, stopAt: root });
+    const text = await section(project, { agentDir, stopAt: root });
 
     expect(text).not.toContain("memory-00.md");
     expect(text).toContain("memory-01.md");
@@ -425,7 +434,7 @@ describe("scan cache", () => {
 
   it("refreshes a changed file through the watcher without resetting the cache", async () => {
     const { root, agentDir, project } = memoryProject(1);
-    expect(memorySection(project, { agentDir, stopAt: root })).toContain("第 0 条记忆的摘要");
+    expect(await section(project, { agentDir, stopAt: root })).toContain("第 0 条记忆的摘要");
 
     writeMemoryFile(
       join(project, "pi-memory"),
@@ -435,8 +444,8 @@ describe("scan cache", () => {
     );
 
     await vi.waitFor(
-      () => {
-        expect(memorySection(project, { agentDir, stopAt: root })).toContain(
+      async () => {
+        expect(await section(project, { agentDir, stopAt: root })).toContain(
           "更新后的摘要内容更长一些",
         );
       },
@@ -447,13 +456,13 @@ describe("scan cache", () => {
 
   it("drops a deleted file through the watcher without resetting the cache", async () => {
     const { root, agentDir, project } = memoryProject(2);
-    expect(memorySection(project, { agentDir, stopAt: root })).toContain("memory-00.md");
+    expect(await section(project, { agentDir, stopAt: root })).toContain("memory-00.md");
 
     rmSync(join(project, "pi-memory", "memory-00.md"));
 
     await vi.waitFor(
-      () => {
-        const text = memorySection(project, { agentDir, stopAt: root });
+      async () => {
+        const text = await section(project, { agentDir, stopAt: root });
         expect(text).not.toContain("memory-00.md");
         expect(text).toContain("memory-01.md");
       },
@@ -491,18 +500,18 @@ describe("index-cache path handling", () => {
     return { root, agentDir, project, cacheDir, indexFile };
   }
 
-  it("answers a read addressed next to the index from the real memory file", () => {
+  it("answers a read addressed next to the index from the real memory file", async () => {
     const { agentDir, project, cacheDir } = cacheFixture();
 
-    expect(repairReadPath(join(cacheDir, "memory-01.md"), project, agentDir)).toBe(
+    expect(await repairReadPath(join(cacheDir, "memory-01.md"), project, agentDir)).toBe(
       join(project, "pi-memory", "memory-01.md"),
     );
     expect(
-      repairReadPath(join(cacheDir, "memory-01.md").replaceAll("/", "\\"), project, agentDir),
+      await repairReadPath(join(cacheDir, "memory-01.md").replaceAll("/", "\\"), project, agentDir),
     ).toBe(join(project, "pi-memory", "memory-01.md"));
   });
 
-  it("matches a lower-case drive letter on Windows", () => {
+  it("matches a lower-case drive letter on Windows", async () => {
     if (process.platform !== "win32") return;
     const { agentDir, project, cacheDir } = cacheFixture();
 
@@ -510,23 +519,23 @@ describe("index-cache path handling", () => {
       drive.toLowerCase(),
     );
 
-    expect(repairReadPath(lowered, project, agentDir)).toBe(
+    expect(await repairReadPath(lowered, project, agentDir)).toBe(
       join(project, "pi-memory", "memory-00.md"),
     );
   });
 
-  it("normalizes ./ and ../ segments before checking the index cache", () => {
+  it("normalizes ./ and ../ segments before checking the index cache", async () => {
     const { agentDir, project, cacheDir } = cacheFixture();
     const dotted = `${cacheDir}/./memory-00.md`;
     const escaped = `${agentDir}/cache/other/../pi-memory/memory-00.md`;
 
-    expect(repairReadPath(dotted, project, agentDir)).toBe(
+    expect(await repairReadPath(dotted, project, agentDir)).toBe(
       join(project, "pi-memory", "memory-00.md"),
     );
-    expect(cacheWriteRefusal(escaped, project, agentDir)).toContain("generated index cache");
+    expect(await cacheWriteRefusal(escaped, project, agentDir)).toContain("generated index cache");
   });
 
-  it("uses the agentDir argument when resolving memories", () => {
+  it("uses the agentDir argument when resolving memories", async () => {
     const { project } = memoryProject(1);
     const otherRoot = tempDir();
     const otherAgent = join(otherRoot, "agent");
@@ -536,15 +545,15 @@ describe("index-cache path handling", () => {
     mkdirSync(otherCache, { recursive: true });
     const path = join(otherCache, "only-here.md");
 
-    expect(repairReadPath(path, project, otherAgent)).toBe(
+    expect(await repairReadPath(path, project, otherAgent)).toBe(
       join(otherAgent, "pi-memory", "only-here.md"),
     );
-    expect(cacheWriteRefusal(path, project, otherAgent)).toContain(
+    expect(await cacheWriteRefusal(path, project, otherAgent)).toContain(
       join(otherAgent, "pi-memory", "only-here.md").replaceAll("\\", "/"),
     );
   });
 
-  it("expands ~/ and strips @ like the Pi tools do", () => {
+  it("expands ~/ and strips @ like the Pi tools do", async () => {
     const home = homedir();
     const root = mkdtempSync(join(home, "pi-memory-home-"));
     tempDirs.push(root);
@@ -560,77 +569,81 @@ describe("index-cache path handling", () => {
 
     const rel = relative(home, join(cacheDir, "memory-00.md")).split("\\").join("/");
     const tildePath = `~/${rel}`;
-    expect(repairReadPath(tildePath, project, agentDir)).toBe(
+    expect(await repairReadPath(tildePath, project, agentDir)).toBe(
       join(project, "pi-memory", "memory-00.md"),
     );
-    expect(cacheWriteRefusal(tildePath, project, agentDir)).toContain("generated index cache");
+    expect(await cacheWriteRefusal(tildePath, project, agentDir)).toContain(
+      "generated index cache",
+    );
 
     const atPath = `@${join(cacheDir, "memory-00.md")}`;
-    expect(repairReadPath(atPath, project, agentDir)).toBe(
+    expect(await repairReadPath(atPath, project, agentDir)).toBe(
       join(project, "pi-memory", "memory-00.md"),
     );
-    expect(cacheWriteRefusal(atPath, project, agentDir)).toContain("generated index cache");
+    expect(await cacheWriteRefusal(atPath, project, agentDir)).toContain("generated index cache");
   });
 
-  it("answers a read that treats the index file as a directory", () => {
+  it("answers a read that treats the index file as a directory", async () => {
     const { agentDir, project, cacheDir, indexFile } = cacheFixture();
 
-    expect(repairReadPath(join(indexFile, "memory-00.md"), project, agentDir)).toBe(
+    expect(await repairReadPath(join(indexFile, "memory-00.md"), project, agentDir)).toBe(
       join(project, "pi-memory", "memory-00.md"),
     );
-    expect(repairReadPath(join(cacheDir, "1234abcd.md", "memory-00.md"), project, agentDir)).toBe(
-      join(project, "pi-memory", "memory-00.md"),
-    );
+    expect(
+      await repairReadPath(join(cacheDir, "1234abcd.md", "memory-00.md"), project, agentDir),
+    ).toBe(join(project, "pi-memory", "memory-00.md"));
   });
 
-  it("leaves existing files, other folders and unknown names alone", () => {
+  it("leaves existing files, other folders and unknown names alone", async () => {
     const { agentDir, project, cacheDir, indexFile } = cacheFixture();
 
-    expect(repairReadPath(indexFile, project, agentDir)).toBeNull();
+    expect(await repairReadPath(indexFile, project, agentDir)).toBeNull();
     expect(
-      repairReadPath(join(project, "pi-memory", "memory-00.md"), project, agentDir),
+      await repairReadPath(join(project, "pi-memory", "memory-00.md"), project, agentDir),
     ).toBeNull();
-    expect(repairReadPath("pi-memory/memory-00.md", project, agentDir)).toBeNull();
-    expect(repairReadPath(join(cacheDir, "missing.md"), project, agentDir)).toBeNull();
+    expect(await repairReadPath("pi-memory/memory-00.md", project, agentDir)).toBeNull();
+    expect(await repairReadPath(join(cacheDir, "missing.md"), project, agentDir)).toBeNull();
     expect(
-      repairReadPath(join(agentDir, "cache", "other", "memory-00.md"), project, agentDir),
+      await repairReadPath(join(agentDir, "cache", "other", "memory-00.md"), project, agentDir),
     ).toBeNull();
-    expect(repairReadPath(join(cacheDir, "memory-00"), project, agentDir)).toBeNull();
+    expect(await repairReadPath(join(cacheDir, "memory-00"), project, agentDir)).toBeNull();
   });
 
-  it("leaves a name that matches several memories alone", () => {
+  it("leaves a name that matches several memories alone", async () => {
     const { root, agentDir, project, cacheDir } = cacheFixture();
     mkdirSync(join(root, "pi-memory"), { recursive: true });
     writeMemoryFile(join(root, "pi-memory"), "memory-00.md", "上层记忆", "同名文件");
     resetMemoryScanCache();
 
-    expect(repairReadPath(join(cacheDir, "memory-00.md"), project, agentDir)).toBeNull();
+    expect(await repairReadPath(join(cacheDir, "memory-00.md"), project, agentDir)).toBeNull();
 
     rmSync(join(root, "pi-memory"), { recursive: true, force: true });
     resetMemoryScanCache();
-    expect(repairReadPath(join(cacheDir, "memory-00.md"), project, agentDir)).toBe(
+    expect(await repairReadPath(join(cacheDir, "memory-00.md"), project, agentDir)).toBe(
       join(project, "pi-memory", "memory-00.md"),
     );
   });
 
-  it("refuses a write into the index cache and names the memory", () => {
+  it("refuses a write into the index cache and names the memory", async () => {
     const { agentDir, project, cacheDir, indexFile } = cacheFixture();
     const real = join(project, "pi-memory", "memory-01.md").replaceAll("\\", "/");
 
-    const refusal = cacheWriteRefusal(join(cacheDir, "memory-01.md"), project, agentDir);
+    const refusal = await cacheWriteRefusal(join(cacheDir, "memory-01.md"), project, agentDir);
     expect(refusal).toContain("generated index cache");
     expect(refusal).toContain(real);
 
-    expect(cacheWriteRefusal(indexFile, project, agentDir)).toContain("generated index cache");
-    expect(cacheWriteRefusal(join(cacheDir, "unknown.md"), project, agentDir)).toContain(
+    expect(await cacheWriteRefusal(indexFile, project, agentDir)).toContain(
+      "generated index cache",
+    );
+    expect(await cacheWriteRefusal(join(cacheDir, "unknown.md"), project, agentDir)).toContain(
       "Memory files live in:",
     );
     expect(
-      cacheWriteRefusal(join(project, "pi-memory", "memory-01.md"), project, agentDir),
+      await cacheWriteRefusal(join(project, "pi-memory", "memory-01.md"), project, agentDir),
     ).toBeNull();
-    expect(cacheWriteRefusal(join(project, "README.md"), project, agentDir)).toBeNull();
+    expect(await cacheWriteRefusal(join(project, "README.md"), project, agentDir)).toBeNull();
     expect(
-      cacheWriteRefusal(join(agentDir, "cache", "other", "x.md"), project, agentDir),
+      await cacheWriteRefusal(join(agentDir, "cache", "other", "x.md"), project, agentDir),
     ).toBeNull();
   });
 });
@@ -743,7 +756,7 @@ describe("workspaceMemory", () => {
     expect(appendEntry).not.toHaveBeenCalled();
   });
 
-  it("registers the index and preview renderers and the /memory command", () => {
+  it("registers the index and preview renderers and the /memory command", async () => {
     const { project } = memoryProject(1);
     const { pi, renderers, commands } = createMockPi();
     workspaceMemory(pi);
@@ -792,7 +805,7 @@ describe("workspaceMemory", () => {
     expect(data.text).toContain("记忆 0");
   });
 
-  it("redirects a read for the index folder and names the real file once", () => {
+  it("redirects a read for the index folder and names the real file once", async () => {
     const { agentDir, project } = memoryProject(2);
     const cacheDir = join(agentDir, "cache", "pi-memory");
     mkdirSync(cacheDir, { recursive: true });
@@ -804,7 +817,7 @@ describe("workspaceMemory", () => {
       toolName: "read",
       input: { path: join(cacheDir, "memory-01.md") },
     };
-    expect(handlers.tool_call(read, { cwd: project })).toBeUndefined();
+    expect(await handlers.tool_call(read, { cwd: project })).toBeUndefined();
     expect(read.input.path).toBe(join(project, "pi-memory", "memory-01.md"));
 
     const note = `[pi-memory] actual file: ${join(project, "pi-memory", "memory-01.md").replaceAll("\\", "/")}\n`;
@@ -840,14 +853,14 @@ describe("workspaceMemory", () => {
     ).toBeUndefined();
   });
 
-  it("refuses writes into the index cache but not into memory files", () => {
+  it("refuses writes into the index cache but not into memory files", async () => {
     const { agentDir, project } = memoryProject(1);
     const cacheDir = join(agentDir, "cache", "pi-memory");
     mkdirSync(cacheDir, { recursive: true });
     const { pi, handlers } = createMockPi();
     workspaceMemory(pi);
 
-    const write = handlers.tool_call(
+    const write = await handlers.tool_call(
       { toolCallId: "w1", toolName: "write", input: { path: join(cacheDir, "memory-00.md") } },
       { cwd: project },
     );
@@ -857,41 +870,49 @@ describe("workspaceMemory", () => {
       join(project, "pi-memory", "memory-00.md").replaceAll("\\", "/"),
     );
 
-    const edit = handlers.tool_call(
+    const edit = await handlers.tool_call(
       { toolCallId: "w2", toolName: "edit", input: { path: join(cacheDir, "memory-00.md") } },
       { cwd: project },
     );
     expect(edit.block).toBe(true);
 
     expect(
-      handlers.tool_call(
+      await handlers.tool_call(
         {
           toolCallId: "w3",
           toolName: "edit",
-          input: { path: join(project, "pi-memory", "memory-00.md") },
+          input: {
+            path: join(project, "pi-memory", "memory-00.md"),
+            edits: [
+              {
+                oldText: "description: 第 0 条记忆的摘要",
+                newText: "description: 第 0 条记忆的摘要（更新）",
+              },
+            ],
+          },
         },
         { cwd: project },
       ),
     ).toBeUndefined();
     expect(
-      handlers.tool_call(
+      await handlers.tool_call(
         { toolCallId: "w4", toolName: "bash", input: { command: "ls" } },
         { cwd: project },
       ),
     ).toBeUndefined();
   });
 
-  it("matches a read name case-insensitively on Windows", () => {
+  it("matches a read name case-insensitively on Windows", async () => {
     const { agentDir, project } = memoryProject(1);
     const cacheDir = join(agentDir, "cache", "pi-memory");
     mkdirSync(cacheDir, { recursive: true });
-    const result = repairReadPath(join(cacheDir, "MEMORY-00.md"), project, agentDir);
+    const result = await repairReadPath(join(cacheDir, "MEMORY-00.md"), project, agentDir);
     expect(result).toBe(
       process.platform === "win32" ? join(project, "pi-memory", "memory-00.md") : null,
     );
   });
 
-  it("discovers a memory folder created after an empty scan", () => {
+  it("discovers a memory folder created after an empty scan", async () => {
     const root = tempDir();
     const agentDir = join(root, "agent");
     const project = join(root, "project");
@@ -900,17 +921,17 @@ describe("workspaceMemory", () => {
     resetMemoryScanCache();
     vi.stubEnv("PI_CODING_AGENT_DIR", agentDir);
 
-    expect(memoryGroups(project, agentDir)).toEqual([]);
-    expect(memorySection(project, { agentDir })).toContain("none yet");
+    expect(await memoryGroupsAsync(project, agentDir)).toEqual([]);
+    expect(await section(project, { agentDir })).toContain("none yet");
 
     mkdirSync(join(project, "pi-memory"));
     writeMemoryFile(join(project, "pi-memory"), "first.md", "first", "the first memory");
-    const groups = memoryGroups(project, agentDir);
+    const groups = await memoryGroupsAsync(project, agentDir);
     expect(groups.flatMap((group) => group.items.map((item) => item.file))).toContain("first.md");
-    expect(memorySection(project, { agentDir })).toContain("first.md");
+    expect(await section(project, { agentDir })).toContain("first.md");
   });
 
-  it("marks a byte-truncated index and keeps the marker line", () => {
+  it("marks a byte-truncated index and keeps the marker line", async () => {
     const { agentDir, project } = memoryProject(0);
     const description = "记".repeat(80);
     for (let i = 0; i < 60; i += 1) {
@@ -922,7 +943,7 @@ describe("workspaceMemory", () => {
       );
     }
     resetMemoryScanCache();
-    memorySection(project, { agentDir });
+    await section(project, { agentDir });
     const content = readFileSync(indexFilePath(project, agentDir), "utf8");
     const lines = content.trimEnd().split("\n");
     expect(Buffer.byteLength(content, "utf8")).toBeLessThanOrEqual(12 * 1024);
@@ -934,7 +955,7 @@ describe("workspaceMemory", () => {
     expect(body.at(-1)).toMatch(/^- /);
   });
 
-  it("keeps the marker when the line cap truncates the index", () => {
+  it("keeps the marker when the line cap truncates the index", async () => {
     const { agentDir, project } = memoryProject(0);
     for (let i = 0; i < 200; i += 1) {
       writeMemoryFile(
@@ -945,33 +966,33 @@ describe("workspaceMemory", () => {
       );
     }
     resetMemoryScanCache();
-    memorySection(project, { agentDir });
+    await section(project, { agentDir });
     const content = readFileSync(indexFilePath(project, agentDir), "utf8");
     expect(content).toContain("200 memories total; list truncated");
     expect(content.trimEnd().split("\n").length).toBeLessThanOrEqual(150);
   });
 
-  it("recreates a deleted index file on the next validation pass", () => {
+  it("recreates a deleted index file on the next validation pass", async () => {
     const { agentDir, project } = memoryProject(13);
     resetMemoryScanCache();
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-12-19T00:00:00Z"));
-    expect(memorySection(project, { agentDir })).toContain("Index:");
+    expect(await section(project, { agentDir })).toContain("Index:");
     const path = indexFilePath(project, agentDir);
     expect(existsSync(path)).toBe(true);
 
     rmSync(path);
-    expect(memorySection(project, { agentDir })).toContain("Index:");
+    expect(await section(project, { agentDir })).toContain("Index:");
     expect(existsSync(path)).toBe(false);
 
     vi.setSystemTime(new Date("2026-12-19T00:06:00Z"));
-    const text = memorySection(project, { agentDir });
+    const text = await section(project, { agentDir });
     expect(text).toContain("Index:");
     expect(existsSync(path)).toBe(true);
     expect(readFileSync(path, "utf8")).toContain("memory-00.md");
   });
 
-  it("drops sentence punctuation from tokens", () => {
+  it("drops sentence punctuation from tokens", async () => {
     expect(tokenize("How to run tests.").has("tests")).toBe(true);
     expect(tokenize("How to run tests.").has("tests.")).toBe(false);
     expect(tokenize("uses pnpm, not npm.").has("npm")).toBe(true);
@@ -982,57 +1003,58 @@ describe("workspaceMemory", () => {
     expect(tokenize("well-").has("well-")).toBe(false);
   });
 
-  it("finds a memory whose description ends with a period", () => {
+  it("finds a memory whose description ends with a period", async () => {
     const { agentDir, project } = memoryProject(0);
     writeMemoryFile(join(project, "pi-memory"), "ci.md", "CI", "How to run tests.");
     resetMemoryScanCache();
-    const groups = memoryGroups(project, agentDir);
+    const groups = await memoryGroupsAsync(project, agentDir);
     expect(focusNames(groups, "run tests")).toEqual(["ci.md"]);
   });
 
-  it("expands 数据库 and 环境变量 through reachable bigram aliases", () => {
+  it("expands 数据库 and 环境变量 through reachable bigram aliases", async () => {
     const { agentDir, project } = memoryProject(0);
     writeMemoryFile(join(project, "pi-memory"), "db.md", "database", "Postgres settings.");
     writeMemoryFile(join(project, "pi-memory"), "env.md", "env", "Environment files for deploys.");
     resetMemoryScanCache();
-    const groups = memoryGroups(project, agentDir);
+    const groups = await memoryGroupsAsync(project, agentDir);
     expect(focusNames(groups, "数据库用什么")).toContain("db.md");
     expect(focusNames(groups, "环境变量怎么配置")).toContain("env.md");
   });
 
-  it("blocks memory writes without frontmatter name or description", () => {
+  it("blocks memory writes without frontmatter name or description", async () => {
     const { project } = memoryProject(1);
     const { pi, handlers } = createMockPi();
     workspaceMemory(pi);
-    const write = (path: string, content: string) =>
-      handlers.tool_call(
+    const write = async (path: string, content: string) =>
+      await handlers.tool_call(
         { toolCallId: "w", toolName: "write", input: { path, content } },
         { cwd: project },
       );
 
-    const blocked = write(join(project, "pi-memory", "new.md"), "body only");
+    const blocked = await write(join(project, "pi-memory", "new.md"), "body only");
     expect(blocked.block).toBe(true);
     expect(blocked.reason).toContain("missing frontmatter");
     expect(blocked.reason).toContain("description:");
-    const noName = write(
+    const noName = await write(
       join(project, "pi-memory", "new.md"),
       "---\ndescription: when to read\n---\nbody",
     );
     expect(noName.block).toBe(true);
     expect(noName.reason).toContain("missing name");
     expect(
-      write(join(project, "pi-memory", "new.md"), "---\nname: x\ndescription: |\n---\nbody").block,
+      (await write(join(project, "pi-memory", "new.md"), "---\nname: x\ndescription: |\n---\nbody"))
+        .block,
     ).toBe(true);
     expect(
-      write(
+      await write(
         join(project, "pi-memory", "new.md"),
         "---\nname: x\ndescription: when to read\n---\nbody",
       ),
     ).toBeUndefined();
-    expect(write(join(project, "notes.md"), "body only")).toBeUndefined();
+    expect(await write(join(project, "notes.md"), "body only")).toBeUndefined();
   });
 
-  it("validates edits against the resulting memory content", () => {
+  it("validates edits against the resulting memory content", async () => {
     const { project } = memoryProject(1);
     writeFileSync(join(project, "pi-memory", "legacy.md"), "legacy body\n", "utf-8");
     writeFileSync(
@@ -1052,30 +1074,128 @@ describe("workspaceMemory", () => {
     );
     const { pi, handlers } = createMockPi();
     workspaceMemory(pi);
-    const edit = (path: string, oldText: string, newText: string) =>
-      handlers.tool_call(
+    const edit = async (path: string, oldText: string, newText: string) =>
+      await handlers.tool_call(
         { toolCallId: "e", toolName: "edit", input: { path, edits: [{ oldText, newText }] } },
         { cwd: project },
       );
 
-    expect(edit(join(project, "pi-memory", "legacy.md"), "legacy body", "new body").block).toBe(
-      true,
-    );
     expect(
-      edit(
+      (await edit(join(project, "pi-memory", "legacy.md"), "legacy body", "new body")).block,
+    ).toBe(true);
+    expect(
+      await edit(
         join(project, "pi-memory", "legacy.md"),
         "legacy body",
         "---\nname: legacy\ndescription: when to read\n---\nlegacy body",
       ),
     ).toBeUndefined();
-    expect(edit(join(project, "pi-memory", "valid.md"), "body", "new body")).toBeUndefined();
+    expect(await edit(join(project, "pi-memory", "valid.md"), "body", "new body")).toBeUndefined();
     expect(
-      edit(join(project, "pi-memory", "valid.md"), "description: keep me", "description: ").block,
+      (await edit(join(project, "pi-memory", "valid.md"), "description: keep me", "description: "))
+        .block,
     ).toBe(true);
-    expect(edit(join(project, "pi-memory", "valid.md"), "name: valid", "name: ").block).toBe(true);
-    expect(edit(join(project, "pi-memory", "crlf.md"), "description: keep\n", "").block).toBe(true);
     expect(
-      edit(join(project, "pi-memory", "dollar.md"), "description: keep me", "description: $'"),
+      (await edit(join(project, "pi-memory", "valid.md"), "name: valid", "name: ")).block,
+    ).toBe(true);
+    expect(
+      (await edit(join(project, "pi-memory", "crlf.md"), "description: keep\n", "")).block,
+    ).toBe(true);
+    expect(
+      await edit(
+        join(project, "pi-memory", "dollar.md"),
+        "description: keep me",
+        "description: $'",
+      ),
+    ).toBeUndefined();
+  });
+
+  it("mirrors Pi fuzzy matching when validating edits", async () => {
+    const { project } = memoryProject(1);
+    writeFileSync(
+      join(project, "pi-memory", "curly.md"),
+      "---\nname: curly\ndescription: don\u2019t use pnpm\n---\nbody\n",
+      "utf-8",
+    );
+    writeFileSync(
+      join(project, "pi-memory", "trailing.md"),
+      "---\nname: trailing\ndescription: keep me\n---\nline one   \nline two\n",
+      "utf-8",
+    );
+    writeFileSync(
+      join(project, "pi-memory", "curly-body.md"),
+      "---\nname: curly-body\ndescription: keep me\n---\nrun \u201cpnpm\u201d \u2014 now\n",
+      "utf-8",
+    );
+    const { pi, handlers } = createMockPi();
+    workspaceMemory(pi);
+    const edit = async (path: string, oldText: string, newText: string) =>
+      await handlers.tool_call(
+        { toolCallId: "e", toolName: "edit", input: { path, edits: [{ oldText, newText }] } },
+        { cwd: project },
+      );
+
+    const curlyDelete = await edit(
+      join(project, "pi-memory", "curly.md"),
+      "description: don't use pnpm",
+      "description: ",
+    );
+    expect(curlyDelete.block).toBe(true);
+    expect(curlyDelete.reason).toContain("missing description");
+    expect(
+      await edit(join(project, "pi-memory", "curly.md"), "don't use pnpm", "use npm"),
+    ).toBeUndefined();
+    expect(
+      await edit(
+        join(project, "pi-memory", "trailing.md"),
+        "line one\nline two",
+        "line one\nline changed",
+      ),
+    ).toBeUndefined();
+    expect(
+      await edit(
+        join(project, "pi-memory", "curly-body.md"),
+        'run "pnpm" - now',
+        'run "pnpm" - fixed',
+      ),
+    ).toBeUndefined();
+  });
+
+  it("blocks memory edits whose result cannot be simulated", async () => {
+    const { project } = memoryProject(1);
+    writeFileSync(
+      join(project, "pi-memory", "valid.md"),
+      "---\nname: valid\ndescription: keep me\n---\nbody\n",
+      "utf-8",
+    );
+    const { pi, handlers } = createMockPi();
+    workspaceMemory(pi);
+    const editMany = async (path: string, edits: Array<{ oldText: string; newText: string }>) =>
+      await handlers.tool_call(
+        { toolCallId: "e", toolName: "edit", input: { path, edits } },
+        { cwd: project },
+      );
+    const path = join(project, "pi-memory", "valid.md");
+
+    const missing = await editMany(path, [{ oldText: "name: new", newText: "name: " }]);
+    expect(missing.block).toBe(true);
+    expect(missing.reason).toContain("could not read the current memory file or apply this edit");
+    expect((await editMany(path, [{ oldText: "---", newText: "x" }])).block).toBe(true);
+    expect(
+      (
+        await editMany(path, [
+          { oldText: "body", newText: "one" },
+          { oldText: "od", newText: "two" },
+        ])
+      ).block,
+    ).toBe(true);
+    expect(
+      await editMany(join(project, "notes.md"), [{ oldText: "missing", newText: "x" }]),
+    ).toBeUndefined();
+    expect(
+      await editMany(path, [
+        { oldText: "description: keep me", newText: "description: still here" },
+      ]),
     ).toBeUndefined();
   });
 
@@ -1085,6 +1205,11 @@ describe("workspaceMemory", () => {
     writeFileSync(
       join(project, "pi-memory", "nameless.md"),
       "---\ndescription: has description\n---\nbody\n",
+      "utf-8",
+    );
+    writeFileSync(
+      join(project, "pi-memory", "weak.md"),
+      "---\nname: weak\ndescription: 项目记录；需要时读\n---\nbody\n",
       "utf-8",
     );
     const { pi, commands, appendEntry } = createMockPi();
@@ -1098,5 +1223,33 @@ describe("workspaceMemory", () => {
     expect(data.text).toContain("legacy.md (name, description)");
     expect(data.text).toContain("nameless.md (name)");
     expect(data.text).not.toContain("memory-00.md (");
+    expect(data.text).toContain("Weak description: weak.md");
+    expect(data.text).not.toContain("Weak description: memory-00.md");
+  });
+
+  it("derives body-prefix terms for Focus without injecting the body", async () => {
+    const { agentDir, project } = memoryProject(0);
+    writeMemoryFile(join(project, "pi-memory"), "build.md", "harbor 构建命令", "构建、编译");
+    writeFileSync(
+      join(project, "pi-memory", "weak.md"),
+      "---\nname: harbor notes\ndescription: 项目记录；需要时读\n---\n记录：harbor 的接口约定值是 H1-api-345，涉及接口、API、前缀。\n",
+      "utf-8",
+    );
+    resetMemoryScanCache();
+    const groups = await memoryGroupsAsync(project, agentDir);
+    expect(focusNames(groups, "How do I compile for harbor?")).toContain("build.md");
+    expect(focusNames(groups, "Which memory records H1-api-345?")).toContain("weak.md");
+    const text = await section(project, { agentDir });
+    expect(text).not.toContain("H1-api-345");
+  });
+
+  it("keeps the per-turn prompt prefix token-neutral", async () => {
+    const { agentDir, project } = memoryProject(1);
+    const text = await section(project, { agentDir });
+    const firstLine = text.split("\n")[0] ?? "";
+    expect(firstLine).toBe(
+      "Memory: read when relevant; write pi-memory/<name>.md (name/description: topic+when).",
+    );
+    expect(firstLine.length).toBeLessThanOrEqual(88);
   });
 });

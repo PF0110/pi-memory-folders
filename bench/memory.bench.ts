@@ -4,10 +4,9 @@ import { join } from "node:path";
 import { afterAll, bench, describe } from "vitest";
 
 import {
+  buildMemorySection,
   focusNames,
-  memoryGroups,
   memoryGroupsAsync,
-  memorySection,
   resetMemoryScanCache,
 } from "../extensions/memory.js";
 
@@ -28,56 +27,61 @@ function createProject(name: string, count: number): string {
   return project;
 }
 
+async function section(project: string): Promise<string> {
+  const groups = await memoryGroupsAsync(project, agentDir, root);
+  return buildMemorySection(project, groups, agentDir, root);
+}
+
 const small = createProject("small", 20);
 const medium = createProject("medium", 200);
 const large = createProject("large", 1000);
-const groups1000 = memoryGroups(large, agentDir, root);
+const groups1000 = await memoryGroupsAsync(large, agentDir, root);
 
 describe("memory menu", () => {
-  bench("cold scan 20 files (full menu)", () => {
+  bench("cold scan 20 files (full menu)", async () => {
     resetMemoryScanCache();
-    memorySection(small, { agentDir, stopAt: root });
+    await section(small);
   });
-  bench("warm menu 20 files", () => {
-    memorySection(small, { agentDir, stopAt: root });
+  bench("warm menu 20 files", async () => {
+    await section(small);
   });
-  bench("cold scan 200 files (index file)", () => {
+  bench("cold scan 200 files (index file)", async () => {
     resetMemoryScanCache();
-    memorySection(medium, { agentDir, stopAt: root });
+    await section(medium);
   });
-  bench("warm menu 200 files", () => {
-    memorySection(medium, { agentDir, stopAt: root });
+  bench("warm menu 200 files", async () => {
+    await section(medium);
   });
-  bench("cold scan 1000 files (index file)", () => {
+  bench("cold scan 1000 files (index file)", async () => {
     resetMemoryScanCache();
-    memorySection(large, { agentDir, stopAt: root });
+    await section(large);
   });
-  bench("warm menu 1000 files", () => {
-    memorySection(large, { agentDir, stopAt: root });
+  bench("warm menu 1000 files", async () => {
+    await section(large);
   });
 });
 
 describe("agent hook path (scan cache + menu + focus)", () => {
-  bench("warm hook 20 files", () => {
-    const groups = memoryGroups(small, agentDir, root);
-    memorySection(small, { agentDir, stopAt: root });
+  bench("warm hook 20 files", async () => {
+    const groups = await memoryGroupsAsync(small, agentDir, root);
+    await section(small);
     focusNames(groups, "构建命令是什么");
   });
-  bench("warm hook 1000 files", () => {
-    const groups = memoryGroups(large, agentDir, root);
-    memorySection(large, { agentDir, stopAt: root });
+  bench("warm hook 1000 files", async () => {
+    const groups = await memoryGroupsAsync(large, agentDir, root);
+    await section(large);
     focusNames(groups, "构建命令是什么");
   });
-  bench("cold hook 20 files", () => {
+  bench("cold hook 20 files", async () => {
     resetMemoryScanCache();
-    const groups = memoryGroups(small, agentDir, root);
-    memorySection(small, { agentDir, stopAt: root });
+    const groups = await memoryGroupsAsync(small, agentDir, root);
+    await section(small);
     focusNames(groups, "构建命令是什么");
   });
-  bench("cold hook 1000 files", () => {
+  bench("cold hook 1000 files", async () => {
     resetMemoryScanCache();
-    const groups = memoryGroups(large, agentDir, root);
-    memorySection(large, { agentDir, stopAt: root });
+    const groups = await memoryGroupsAsync(large, agentDir, root);
+    await section(large);
     focusNames(groups, "构建命令是什么");
   });
 });

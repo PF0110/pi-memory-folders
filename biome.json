@@ -11,6 +11,15 @@
     "rules": { "preset": "none" }
   },
   "files": {
-    "includes": ["**", "!**/node_modules", "!**/dist", "!**/package-lock.json", "!**/.zcode"]
+    "includes": [
+      "**",
+      "!**/node_modules",
+      "!**/dist",
+      "!**/package-lock.json",
+      "!**/.zcode",
+      "!eval/retrieval/dev",
+      "!eval/retrieval/sealed",
+      "!eval/retrieval/results"
+    ]
   }
 }
