@@ -553,7 +553,7 @@ describe("index-cache path handling", () => {
     );
   });
 
-  it("expands ~/ and strips @ like the Pi tools do", async () => {
+  it("expands ~/ and keeps @ literal like Pi 1.11", async () => {
     const home = homedir();
     const root = mkdtempSync(join(home, "pi-memory-home-"));
     tempDirs.push(root);
@@ -577,10 +577,8 @@ describe("index-cache path handling", () => {
     );
 
     const atPath = `@${join(cacheDir, "memory-00.md")}`;
-    expect(await repairReadPath(atPath, project, agentDir)).toBe(
-      join(project, "pi-memory", "memory-00.md"),
-    );
-    expect(await cacheWriteRefusal(atPath, project, agentDir)).toContain("generated index cache");
+    expect(await repairReadPath(atPath, project, agentDir)).toBeNull();
+    expect(await cacheWriteRefusal(atPath, project, agentDir)).toBeNull();
   });
 
   it("answers a read that treats the index file as a directory", async () => {
@@ -1052,6 +1050,58 @@ describe("workspaceMemory", () => {
       ),
     ).toBeUndefined();
     expect(await write(join(project, "notes.md"), "body only")).toBeUndefined();
+  });
+
+  it("keeps @ paths literal and resolves Pi 1.11 Unicode-space spellings", async () => {
+    const { project } = memoryProject(1);
+    writeFileSync(
+      join(project, "pi-memory", "会議 メモ.md"),
+      "---\nname: 会议\ndescription: keep me\n---\nbody\n",
+      "utf-8",
+    );
+    const { pi, handlers } = createMockPi();
+    workspaceMemory(pi);
+    const call = async (toolName: "write" | "edit", input: Record<string, unknown>) =>
+      await handlers.tool_call(
+        { toolCallId: "u", toolName, input } as Parameters<typeof handlers.tool_call>[0],
+        { cwd: project },
+      );
+
+    expect(
+      await call("write", {
+        path: join(project, "@pi-memory", "new.md"),
+        content: "body only",
+      }),
+    ).toBeUndefined();
+    expect(
+      await call("edit", {
+        path: join(project, "@pi-memory", "memory-00.md"),
+        edits: [{ oldText: "missing", newText: "x" }],
+      }),
+    ).toBeUndefined();
+
+    expect(
+      (
+        await call("write", {
+          path: join(project, "pi-memory", "新　文件.md"),
+          content: "body only",
+        })
+      ).block,
+    ).toBe(true);
+    expect(
+      (
+        await call("edit", {
+          path: join(project, "pi-memory", "会議　メモ.md"),
+          edits: [{ oldText: "description: keep me", newText: "description: " }],
+        })
+      ).block,
+    ).toBe(true);
+    expect(
+      await call("edit", {
+        path: join(project, "pi-memory", "会議　メモ.md"),
+        edits: [{ oldText: "body", newText: "changed" }],
+      }),
+    ).toBeUndefined();
   });
 
   it("validates edits against the resulting memory content", async () => {

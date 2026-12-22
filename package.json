@@ -1,6 +1,6 @@
 {
   "name": "pi-memory-folders",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "description": "Pi memory with 0 tools, 0 subprocesses: plain pi-memory folders, a compact menu (full index for small sets, lazy index for large sets), bodies read on demand.",
   "type": "module",
   "license": "MIT",
@@ -50,8 +50,8 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.4.14",
-    "@earendil-works/pi-coding-agent": "^1.10.0",
-    "@earendil-works/pi-tui": "^1.10.0",
+    "@earendil-works/pi-coding-agent": "^1.11.0",
+    "@earendil-works/pi-tui": "^1.11.0",
     "typescript": "^5.0.0",
     "vitest": "^3.2.0"
   }

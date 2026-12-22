@@ -15,6 +15,7 @@ import {
   existsSync,
   type FSWatcher,
   promises as fsp,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
@@ -1324,6 +1325,7 @@ function slashPath(path: string): string {
 }
 
 const UNICODE_SPACES = /[\u00A0\u2000-\u200A\u202F\u205F\u3000]/g;
+const NARROW_NO_BREAK_SPACE = "\u202F";
 
 function normalizeWindowsShellPath(filePath: string): string {
   if (!filePath.startsWith("/") || filePath.startsWith("//") || filePath.includes("\\")) {
@@ -1337,13 +1339,12 @@ function normalizeWindowsShellPath(filePath: string): string {
 }
 
 /**
- * Mirrors Pi's tool path normalization (resolveToCwd): unicode spaces, a
- * leading "@", Windows shell paths, "~" home expansion, and file URLs. The
- * guard must resolve paths the same way the read/write/edit tools do.
+ * Mirrors Pi's tool path normalization (resolveToCwd): Windows shell paths,
+ * "~" home expansion, and file URLs, keeping a leading "@" and Unicode spaces
+ * as written (Pi 1.11+).
  */
 function normalizeToolPath(input: string): string {
-  let normalized = input.replace(UNICODE_SPACES, " ");
-  if (normalized.startsWith("@")) normalized = normalized.slice(1);
+  let normalized = input;
   if (process.platform === "win32") normalized = normalizeWindowsShellPath(normalized);
   if (normalized === "~") return homedir();
   if (
@@ -1366,10 +1367,81 @@ function resolveToolPath(path: string, cwd: string): string {
   return resolve(cwd, normalizeToolPath(path));
 }
 
-/** True when the path sits inside the folder that holds the generated index. */
-function insideIndexCache(path: string, cwd: string, agentDir: string): boolean {
+interface PathCandidate {
+  spelling: string;
+  absolutePath: string;
+}
+
+// Mirrors Pi 1.11 read/edit candidate lookup: the path as written, macOS
+// variants (AM/PM narrow space, NFD, curly apostrophe), then the same forms
+// with Unicode spaces as plain spaces.
+function pathVariants(filePath: string): string[] {
+  const decomposed = filePath.normalize("NFD");
+  return [
+    filePath,
+    filePath.replace(/ (AM|PM)\./gi, `${NARROW_NO_BREAK_SPACE}$1.`),
+    decomposed,
+    filePath.replace(/'/g, "\u2019"),
+    decomposed.replace(/'/g, "\u2019"),
+  ];
+}
+
+function pathForms(filePath: string): string[] {
+  return [...pathVariants(filePath), ...pathVariants(filePath.replace(UNICODE_SPACES, " "))];
+}
+
+function urlPathForms(href: string): string[] {
+  let url: URL;
+  let names: string[][];
+  try {
+    url = new URL(href);
+    names = url.pathname.split("/").map((name) => pathForms(decodeURIComponent(name)));
+  } catch {
+    return [];
+  }
+  const changed = new Set<string>();
+  const first = names[0] ?? [];
+  for (let form = 1; form < first.length; form += 1) {
+    if (names.every((name) => name[form] === name[0])) continue;
+    const varied = new URL(url);
+    varied.pathname = names
+      .map((name) => encodeURIComponent(name[form] ?? "").replace(/%3A/gi, ":"))
+      .join("/");
+    changed.add(varied.href);
+  }
+  return [...changed];
+}
+
+function pathSpellings(filePath: string): string[] {
+  return filePath.startsWith("file://")
+    ? [filePath, ...urlPathForms(filePath)]
+    : pathForms(filePath);
+}
+
+function readPathCandidates(filePath: string, cwd: string): PathCandidate[] {
+  const candidates = new Map<string, PathCandidate>();
+  for (const spelling of pathSpellings(filePath)) {
+    const absolutePath = resolveToolPath(spelling, cwd);
+    if (!candidates.has(absolutePath)) candidates.set(absolutePath, { spelling, absolutePath });
+  }
+  return [...candidates.values()];
+}
+
+function existingPathCandidate(filePath: string, cwd: string): PathCandidate | null {
+  for (const candidate of readPathCandidates(filePath, cwd)) {
+    try {
+      lstatSync(candidate.absolutePath);
+      return candidate;
+    } catch {
+      // Try the next spelling.
+    }
+  }
+  return null;
+}
+
+function insideIndexCachePath(targetPath: string, cwd: string, agentDir: string): boolean {
   const cacheDir = foldCase(resolveToolPath(dirname(indexFilePath(cwd, agentDir)), cwd));
-  const target = foldCase(resolveToolPath(path, cwd));
+  const target = foldCase(targetPath);
   return target === cacheDir || target.startsWith(`${cacheDir}${sep}`);
 }
 
@@ -1395,12 +1467,18 @@ export async function repairReadPath(
   cwd: string,
   agentDir = getAgentDir(),
 ): Promise<string | null> {
+  const candidates = readPathCandidates(path, cwd);
+  // Whatever exists under any spelling (the index itself, a variant file) is
+  // read as asked, just as Pi 1.11's read lookup does.
+  if (candidates.some((candidate) => existsSync(candidate.absolutePath))) return null;
+  const cacheCandidate = candidates.find((candidate) =>
+    insideIndexCachePath(candidate.absolutePath, cwd, agentDir),
+  );
+  if (!cacheCandidate) return null;
   const slashed = slashPath(path);
   const name = slashed.slice(slashed.lastIndexOf("/") + 1);
   // The scan accepts any case of the extension, so accept the same here.
-  if (!name.toLowerCase().endsWith(".md") || !insideIndexCache(slashed, cwd, agentDir)) return null;
-  // Whatever really exists there (the index itself) is read as asked.
-  if (existsSync(resolveToolPath(path, cwd))) return null;
+  if (!name.toLowerCase().endsWith(".md")) return null;
   const file = uniqueMemoryFile(name, await memoryGroupsAsync(cwd, agentDir));
   return file !== null && existsSync(file) ? file : null;
 }
@@ -1408,14 +1486,19 @@ export async function repairReadPath(
 /**
  * Why a write into the index cache is refused, or null for any other path. The
  * message names the memory the model most likely meant, so it can retry at once.
+ * Edits try Pi 1.11's path spellings; writes use the path as written.
  */
 export async function cacheWriteRefusal(
   path: string,
   cwd: string,
   agentDir = getAgentDir(),
+  variants = false,
 ): Promise<string | null> {
+  const targets = variants
+    ? readPathCandidates(path, cwd).map((candidate) => candidate.absolutePath)
+    : [resolveToolPath(path, cwd)];
+  if (!targets.some((target) => insideIndexCachePath(target, cwd, agentDir))) return null;
   const slashed = slashPath(path);
-  if (!insideIndexCache(slashed, cwd, agentDir)) return null;
   const groups = await memoryGroupsAsync(cwd, agentDir);
   const file = uniqueMemoryFile(slashed.slice(slashed.lastIndexOf("/") + 1), groups);
   const dirs = [...new Set(groups.map((group) => group.dir.replace(/\\/g, "/")))];
@@ -1510,15 +1593,15 @@ function memoryFrontmatterIssue(content: string): string | null {
   return null;
 }
 
-function isMemoryFilePath(path: string, cwd: string): boolean {
-  const resolved = resolveToolPath(path, cwd).replaceAll("\\", "/");
-  const parts = resolved.split("/");
+function isMemoryFilePathResolved(resolved: string): boolean {
+  const normalized = resolved.replaceAll("\\", "/");
+  const parts = normalized.split("/");
   const file = parts.at(-1) ?? "";
   const parent = parts.at(-2) ?? "";
   return (
     foldCase(parent) === "pi-memory" &&
     file.toLowerCase().endsWith(".md") &&
-    !foldCase(resolved).includes("/cache/pi-memory/")
+    !foldCase(normalized).includes("/cache/pi-memory/")
   );
 }
 
@@ -1742,17 +1825,20 @@ export default function workspaceMemory(pi: ExtensionAPI) {
       return;
     }
     if (isToolCallEventType("write", event) || isToolCallEventType("edit", event)) {
-      const reason = await cacheWriteRefusal(event.input.path, ctx.cwd);
+      const isEdit = isToolCallEventType("edit", event);
+      const reason = await cacheWriteRefusal(event.input.path, ctx.cwd, undefined, isEdit);
       if (reason !== null) return { block: true, reason };
-      if (isMemoryFilePath(event.input.path, ctx.cwd)) {
+      const existing = isEdit ? existingPathCandidate(event.input.path, ctx.cwd) : null;
+      const targetPath = existing?.absolutePath ?? resolveToolPath(event.input.path, ctx.cwd);
+      if (isMemoryFilePathResolved(targetPath)) {
         let content: string;
         if (isToolCallEventType("write", event)) {
           content = event.input.content;
         } else {
           let simulated: string | null = null;
           try {
-            const existing = readFileSync(resolveToolPath(event.input.path, ctx.cwd), "utf-8");
-            simulated = applyMemoryEdits(existing, event.input.edits);
+            const existingText = readFileSync(targetPath, "utf-8");
+            simulated = applyMemoryEdits(existingText, event.input.edits);
           } catch {
             simulated = null;
           }
